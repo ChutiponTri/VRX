@@ -1,9 +1,11 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
+import Link from "next/link";
 import { useQuery, useMutation } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 import { Id } from "../../../convex/_generated/dataModel";
+import AdminGate from "@/components/AdminGate";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -20,100 +22,6 @@ type EditState = {
   age: string;
   profile: "General" | "Patient";
 };
-
-// ─── Password Gate ────────────────────────────────────────────────────────────
-
-function PasswordGate({ onUnlock }: { onUnlock: () => void }) {
-  const [input, setInput] = useState("");
-  const [error, setError] = useState(false);
-  const [shake, setShake] = useState(false);
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const correct = process.env.NEXT_PUBLIC_ADMIN_PASSWORD;
-    if (input === correct) {
-      onUnlock();
-    } else {
-      setError(true);
-      setShake(true);
-      setTimeout(() => setShake(false), 500);
-      setInput("");
-    }
-  };
-
-  return (
-    <main className="min-h-screen bg-slate-950 flex flex-col items-center justify-center p-8">
-      <div className="absolute inset-0 overflow-hidden pointer-events-none">
-        <div className="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[400px] bg-rose-600/10 rounded-full blur-3xl" />
-      </div>
-
-      <div
-        className={`relative z-10 w-full max-w-md bg-slate-900/80 border ${
-          error ? "border-rose-500" : "border-slate-700"
-        } rounded-2xl p-10 backdrop-blur-md shadow-2xl transition-colors duration-300 ${
-          shake ? "animate-shake" : ""
-        }`}
-      >
-        <div className="flex justify-center mb-6">
-          <div className="w-20 h-20 rounded-full bg-slate-800 border-2 border-slate-600 flex items-center justify-center text-4xl shadow-inner">
-            🔒
-          </div>
-        </div>
-
-        <h1 className="text-3xl font-extrabold text-center text-transparent bg-clip-text bg-gradient-to-r from-rose-400 to-orange-400 mb-2">
-          ADMIN PANEL
-        </h1>
-        <p className="text-slate-400 text-center text-sm mb-8">
-          กรุณาใส่รหัสผ่านผู้ดูแลระบบ
-        </p>
-
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-          <input
-            type="password"
-            value={input}
-            onChange={(e) => {
-              setInput(e.target.value);
-              setError(false);
-            }}
-            placeholder="รหัสผ่าน..."
-            autoFocus
-            className={`w-full bg-slate-800 border-2 ${
-              error ? "border-rose-500 text-rose-300" : "border-slate-600 text-white"
-            } rounded-xl px-5 py-4 text-xl font-mono tracking-widest placeholder:text-slate-600 focus:outline-none focus:border-cyan-500 transition-colors`}
-          />
-
-          {error && (
-            <p className="text-rose-400 text-sm text-center">
-              ❌ รหัสผ่านไม่ถูกต้อง ลองอีกครั้ง
-            </p>
-          )}
-
-          <button
-            type="submit"
-            className="w-full py-4 bg-gradient-to-r from-rose-600 to-orange-500 hover:from-rose-500 hover:to-orange-400 text-white font-bold text-lg rounded-xl transition-all duration-200 shadow-lg hover:scale-[1.02] active:scale-95"
-          >
-            เข้าสู่ระบบ Admin →
-          </button>
-        </form>
-
-        <p className="text-slate-600 text-xs text-center mt-6">
-          VRX Admin Panel • จัดการข้อมูลผู้ใช้
-        </p>
-      </div>
-
-      <style>{`
-        @keyframes shake {
-          0%, 100% { transform: translateX(0); }
-          20%       { transform: translateX(-8px); }
-          40%       { transform: translateX(8px); }
-          60%       { transform: translateX(-6px); }
-          80%       { transform: translateX(6px); }
-        }
-        .animate-shake { animation: shake 0.4s ease-in-out; }
-      `}</style>
-    </main>
-  );
-}
 
 // ─── Edit User Modal ──────────────────────────────────────────────────────────
 
@@ -134,7 +42,8 @@ function EditUserModal({
   const [saving, setSaving] = useState(false);
 
   const handleSave = async () => {
-    if (!form.name.trim() || !form.age) return;
+    const age = Number(form.age);
+    if (!form.name.trim() || !Number.isInteger(age) || age < 1 || age > 120) return;
     setSaving(true);
     await onSave(form);
     setSaving(false);
@@ -151,6 +60,7 @@ function EditUserModal({
             <input
               type="text"
               value={form.name}
+              maxLength={40}
               onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))}
               className="bg-slate-800 border border-slate-600 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-cyan-500"
             />
@@ -320,10 +230,10 @@ function UserRow({
 
 // ─── Main Admin Panel (after unlock) ─────────────────────────────────────────
 
-function AdminPanel() {
-  const users = useQuery(api.users.getAllUsersAdmin);
-  const deleteUserMutation = useMutation(api.users.deleteUser);
-  const updateUserMutation = useMutation(api.users.updateUser);
+function AdminPanel({ token, logout }: { token: string; logout: () => void }) {
+  const users = useQuery(api.admin.listUsers, { token });
+  const deleteUserMutation = useMutation(api.admin.deleteUser);
+  const updateUserMutation = useMutation(api.admin.updateUser);
 
   const [editingUser, setEditingUser] = useState<User | null>(null);
   const [deletingId, setDeletingId] = useState<Id<"users"> | null>(null);
@@ -338,7 +248,7 @@ function AdminPanel() {
   const handleDelete = async (userId: Id<"users">) => {
     setDeletingId(userId);
     try {
-      await deleteUserMutation({ userId });
+      await deleteUserMutation({ token, userId });
       showToast("ลบบัญชีสำเร็จ ✓");
     } catch {
       showToast("เกิดข้อผิดพลาด ลองอีกครั้ง", "error");
@@ -352,6 +262,7 @@ function AdminPanel() {
     if (!editingUser) return;
     try {
       await updateUserMutation({
+        token,
         userId: editingUser._id,
         name: form.name.trim(),
         age: parseInt(form.age),
@@ -375,12 +286,20 @@ function AdminPanel() {
             </h1>
             <p className="text-slate-400 mt-1">จัดการข้อมูลบัญชีผู้ใช้ทั้งหมด</p>
           </div>
-          <a
-            href="/"
-            className="px-5 py-2 bg-slate-800 border border-slate-600 rounded-xl text-slate-300 hover:bg-slate-700 hover:border-slate-400 transition-all text-sm font-medium"
-          >
-            ← กลับหน้าหลัก
-          </a>
+          <div className="flex gap-3">
+            <Link
+              href="/"
+              className="px-5 py-2 bg-slate-800 border border-slate-600 rounded-xl text-slate-300 hover:bg-slate-700 hover:border-slate-400 transition-all text-sm font-medium"
+            >
+              ← กลับหน้าหลัก
+            </Link>
+            <button
+              onClick={logout}
+              className="px-5 py-2 bg-slate-800 border border-slate-600 rounded-xl text-slate-300 hover:bg-slate-700 hover:border-rose-500 transition-all text-sm font-medium"
+            >
+              ออกจากระบบ
+            </button>
+          </div>
         </div>
 
         {/* Stats */}
@@ -405,7 +324,7 @@ function AdminPanel() {
             <h2 className="text-lg font-semibold text-slate-200">รายชื่อผู้ใช้</h2>
           </div>
 
-          {users === undefined ? (
+          {!users ? (
             <div className="p-12 text-center text-slate-400 animate-pulse">กำลังโหลด...</div>
           ) : users.length === 0 ? (
             <div className="p-12 text-center text-slate-500">ยังไม่มีผู้ใช้ในระบบ</div>
@@ -454,20 +373,5 @@ function AdminPanel() {
 // ─── Page Entry ───────────────────────────────────────────────────────────────
 
 export default function AdminPage() {
-  const [unlocked, setUnlocked] = useState(false);
-
-  // Persist unlock in sessionStorage so no re-entry needed on same tab
-  useEffect(() => {
-    if (sessionStorage.getItem("vrx_admin_unlocked") === "1") {
-      setUnlocked(true);
-    }
-  }, []);
-
-  const handleUnlock = () => {
-    sessionStorage.setItem("vrx_admin_unlocked", "1");
-    setUnlocked(true);
-  };
-
-  if (!unlocked) return <PasswordGate onUnlock={handleUnlock} />;
-  return <AdminPanel />;
+  return <AdminGate>{(session) => <AdminPanel {...session} />}</AdminGate>;
 }

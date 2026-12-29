@@ -19,7 +19,12 @@ export default function HeartRateScanner({ onComplete }: HeartRateScannerProps) 
   const [bpm, setBpm] = useState<number | null>(null);
   const [status, setStatus] = useState("Loading AI Model...");
 
-  const initialized = useRef(false);
+
+  // Parents pass a new callback each render; that must not restart the camera
+  const onCompleteRef = useRef(onComplete);
+  useEffect(() => {
+    onCompleteRef.current = onComplete;
+  }, [onComplete]);
 
   // Data Buffers
   const rBuffer = useRef<number[]>([]);
@@ -28,10 +33,9 @@ export default function HeartRateScanner({ onComplete }: HeartRateScannerProps) 
   const timeBuffer = useRef<number[]>([]);
 
   useEffect(() => {
-    if (initialized.current) return;
-    initialized.current = true;
-
     let faceLandmarker: FaceLandmarker;
+    let stream: MediaStream | undefined;
+    let disposed = false;
     let rafId: number;
 
     const setupMediaPipe = async () => {
@@ -47,10 +51,18 @@ export default function HeartRateScanner({ onComplete }: HeartRateScannerProps) 
         runningMode: "VIDEO",
         numFaces: 1,
       });
+      if (disposed) {
+        faceLandmarker.close();
+        return;
+      }
 
       if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
         try {
-          const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480, facingMode: "user" } });
+          stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480, facingMode: "user" } });
+          if (disposed) {
+            stream.getTracks().forEach((t) => t.stop());
+            return;
+          }
           if (videoRef.current) {
             videoRef.current.srcObject = stream;
             videoRef.current.onloadeddata = () => {
@@ -65,6 +77,7 @@ export default function HeartRateScanner({ onComplete }: HeartRateScannerProps) 
     };
 
     const processFrame = () => {
+      if (disposed) return;
       if (!videoRef.current || !overlayRef.current || !extractRef.current || !faceLandmarker) return;
 
       const video = videoRef.current;
@@ -139,7 +152,7 @@ export default function HeartRateScanner({ onComplete }: HeartRateScannerProps) 
               setStatus("Measurement Complete");
               
               setTimeout(() => {
-                onComplete(calculatedBpm);
+                if (!disposed) onCompleteRef.current(calculatedBpm);
               }, 3000);
               
               return; // Stop the loop
@@ -156,13 +169,13 @@ export default function HeartRateScanner({ onComplete }: HeartRateScannerProps) 
     setupMediaPipe();
 
     return () => {
+      disposed = true;
       cancelAnimationFrame(rafId);
       if (faceLandmarker) faceLandmarker.close();
-      if (videoRef.current?.srcObject) {
-        (videoRef.current.srcObject as MediaStream).getTracks().forEach(track => track.stop());
-      }
+      // Not via videoRef: React has already cleared it when this runs on unmount
+      stream?.getTracks().forEach((t) => t.stop());
     };
-  }, [onComplete]);
+  }, []);
 
   return (
     <div className="flex flex-col items-center bg-slate-900 border-2 border-slate-700 p-6 rounded-2xl max-w-xl w-full mx-auto">

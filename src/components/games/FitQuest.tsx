@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { poseState } from "../poseStore";
+import { detectRep, getExercises, newRepState } from "@/lib/fitQuest";
 
 interface GameProps {
   onGameOver: (score: number) => void;
@@ -12,15 +13,7 @@ export default function FitQuest({ onGameOver }: GameProps) {
   const searchParams = useSearchParams();
   const diff = searchParams.get("diff") || "Easy";
   
-  // Difficulty Multiplier
-  const diffMult = diff.includes("Easy") ? 0.5 : diff.includes("Medium") ? 1.0 : 1.5;
-
-  const EXERCISES = [
-    { id: "marching", name: "High Knees", reps: Math.ceil(20 * diffMult), color: "#00e5ff" },
-    { id: "squat", name: "Squats", reps: Math.ceil(15 * diffMult), color: "#aaff00" },
-    { id: "squat-punch", name: "Squat + Punch", reps: Math.ceil(10 * diffMult), color: "#ff6b35" },
-    { id: "squat-kick", name: "Squat + Kick", reps: Math.ceil(10 * diffMult), color: "#a78bfa" }
-  ];
+  const EXERCISES = getExercises(diff);
 
   // Game Phase State
   const [phase, setPhase] = useState<"COUNTDOWN" | "ACTIVE" | "REST" | "DONE">("COUNTDOWN");
@@ -39,19 +32,9 @@ export default function FitQuest({ onGameOver }: GameProps) {
   const logic = useRef({
     currentReps: 0,
     score: 0,
-    formPhase: "idle",
+    rep: newRepState(),
     giveUpTimer: 0,
-    kickReady: false, // gate: must confirm standing before counting kick
   });
-
-  // Calculate Angle between 3 points
-  const getAngle = (a: any, b: any, c: any) => {
-    if (a.x === -100 || b.x === -100 || c.x === -100) return 180;
-    const radians = Math.atan2(c.y - b.y, c.x - b.x) - Math.atan2(a.y - b.y, a.x - b.x);
-    let angle = Math.abs((radians * 180) / Math.PI);
-    if (angle > 180) angle = 360 - angle;
-    return angle;
-  };
 
   // Phase Timers
   useEffect(() => {
@@ -71,8 +54,7 @@ export default function FitQuest({ onGameOver }: GameProps) {
         setPhase("COUNTDOWN");
         setCountdown(3);
         logic.current.currentReps = 0;
-        logic.current.formPhase = "idle";
-        logic.current.kickReady = false;
+        logic.current.rep = newRepState();
       }
     } else if (phase === "DONE") {
       setTimeout(() => onGameOver(logic.current.score), 2000);
@@ -109,96 +91,7 @@ export default function FitQuest({ onGameOver }: GameProps) {
       // 2. Exercise Detection Logic
       if (phase === "ACTIVE") {
         const ex = EXERCISES[exIndex];
-        let repCompleted = false;
-        let feedbackStr = "";
-
-        if (ex.id === "marching") {
-          const lAngle = getAngle(poseState.leftHip, poseState.leftKnee, poseState.leftAnkle);
-          const rAngle = getAngle(poseState.rightHip, poseState.rightKnee, poseState.rightAnkle);
-          // Tightened: must lift knee to < 120° (more deliberate), return to > 155° to reset
-          const isLifted = lAngle < 120 || rAngle < 120;
-          const isDown = lAngle > 155 && rAngle > 155;
-
-          if (logic.current.formPhase === "idle" && isLifted) {
-            logic.current.formPhase = "up";
-            feedbackStr = "Good lift!";
-          } else if (logic.current.formPhase === "up" && isDown) {
-            // Must fully lower before counting next rep
-            logic.current.formPhase = "idle";
-            repCompleted = true;
-          } else if (logic.current.formPhase === "idle" && !isLifted) {
-            feedbackStr = "Lift knees higher!";
-          }
-        } 
-        else if (ex.id.includes("squat")) {
-          const lAngle = getAngle(poseState.leftHip, poseState.leftKnee, poseState.leftAnkle);
-          const rAngle = getAngle(poseState.rightHip, poseState.rightKnee, poseState.rightAnkle);
-          const kneeAngle = Math.min(lAngle, rAngle);
-
-          const isDown = kneeAngle < 110;
-          const isUp = kneeAngle > 160;
-
-          // Squat-Punch modifier: wrist above shoulder at bottom of squat
-          const lPunch = poseState.leftWrist.y < poseState.leftShoulder.y;
-          const rPunch = poseState.rightWrist.y < poseState.rightShoulder.y;
-          const isPunching = ex.id === "squat-punch" ? (lPunch || rPunch) : true;
-
-          if (ex.id === "squat-kick") {
-            // ---- SQUAT-KICK: 3-phase + kickReady gate ----
-            // Phase idle → down → up (kickReady=false) → confirm standing → kick → idle
-            //
-            // Kick detection: one knee rises ABOVE the hip in screen coords (y decreases upward)
-            // This is far more reliable than angle since a straight standing leg also has ~170°
-            const lKneeAboveHip = poseState.leftKnee.y < poseState.leftHip.y;
-            const rKneeAboveHip = poseState.rightKnee.y < poseState.rightHip.y;
-
-            if (logic.current.formPhase === "idle" && isDown) {
-              logic.current.formPhase = "down";
-              feedbackStr = "Going down...";
-            } else if (logic.current.formPhase === "down" && isUp) {
-              // Stood up — reset gate, wait for confirmed standing before allowing kick
-              logic.current.formPhase = "up";
-              logic.current.kickReady = false;
-              feedbackStr = "Stand tall!";
-            } else if (logic.current.formPhase === "up") {
-              if (!logic.current.kickReady) {
-                // Confirm both knees are below hips (normal standing position)
-                if (!lKneeAboveHip && !rKneeAboveHip) {
-                  logic.current.kickReady = true;
-                  feedbackStr = "Now kick!";
-                } else {
-                  feedbackStr = "Stand tall first!";
-                }
-              } else {
-                // Gate open — now watch for the kick
-                if (lKneeAboveHip || rKneeAboveHip) {
-                  logic.current.formPhase = "idle";
-                  logic.current.kickReady = false;
-                  repCompleted = true;
-                } else {
-                  feedbackStr = "Kick forward!";
-                }
-              }
-            } else if (logic.current.formPhase === "idle") {
-              feedbackStr = "Squat down!";
-            }
-          } else {
-            // ---- SQUAT / SQUAT-PUNCH: 2-phase ----
-            if (logic.current.formPhase === "idle" && isDown) {
-              logic.current.formPhase = "down";
-            } else if (logic.current.formPhase === "down") {
-              if (ex.id === "squat-punch" && !isPunching) feedbackStr = "Punch at the bottom!";
-              else feedbackStr = "Now stand up!";
-
-              if (isUp && isPunching) {
-                logic.current.formPhase = "idle";
-                repCompleted = true;
-              }
-            } else {
-              feedbackStr = kneeAngle > 110 && kneeAngle < 160 ? "Deeper!" : "Ready";
-            }
-          }
-        }
+        const { repCompleted, feedback } = detectRep(ex.id, poseState, logic.current.rep);
 
         // Apply Rep Completion
         if (repCompleted) {
@@ -215,7 +108,7 @@ export default function FitQuest({ onGameOver }: GameProps) {
             else { setPhase("REST"); setRestTime(5); }
           }
         }
-        if (feedbackRef.current && feedbackStr) feedbackRef.current.innerText = feedbackStr;
+        if (feedbackRef.current && feedback) feedbackRef.current.innerText = feedback;
       }
 
       rafId = requestAnimationFrame(loop);

@@ -4,6 +4,7 @@ import React, { useState, useMemo } from "react";
 import { useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 import { Id } from "../../../convex/_generated/dataModel";
+import AdminGate from "@/components/AdminGate";
 import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, ReferenceArea,
   BarChart, Bar, Cell
@@ -38,7 +39,11 @@ const ColoredDot = (props: any) => {
   );
 };
 
-export default function DataDashboard() {
+export default function DataPage() {
+  return <AdminGate>{({ token }) => <DataDashboard token={token} />}</AdminGate>;
+}
+
+function DataDashboard({ token }: { token: string }) {
   const [selectedUserId, setSelectedUserId] = useState<Id<"users"> | null>(null);
   const [selectedUsername, setSelectedUsername] = useState<string | null>(null);
   
@@ -47,22 +52,22 @@ export default function DataDashboard() {
   
   const [sessionFilter, setSessionFilter] = useState<FilterType>("all");
 
-  const users = useQuery(api.users.getAllUsers);
+  const users = useQuery(api.admin.listUsers, { token });
   
   const sessionSummaries = useQuery(
-    api.users.getTrainingSessionsSummary,
-    selectedUserId ? { userId: selectedUserId } : "skip"
+    api.admin.getTrainingSessionsSummary,
+    selectedUserId ? { token, userId: selectedUserId } : "skip"
   );
   
   const normalSessions = useQuery(
-    api.users.getNormalSessions,
-    selectedUserId ? { userId: selectedUserId } : "skip"
+    api.admin.getNormalSessions,
+    selectedUserId ? { token, userId: selectedUserId } : "skip"
   );
 
   const activeTrainingSession = useQuery(
-    api.users.getSessionFullDetails,
+    api.admin.getSessionFullDetails,
     (selectedSessionId && selectedSessionType === "training") 
-      ? { sessionId: selectedSessionId as Id<"training_sessions"> } 
+      ? { token, sessionId: selectedSessionId as Id<"training_sessions"> } 
       : "skip"
   );
 

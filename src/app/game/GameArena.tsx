@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import dynamic from "next/dynamic";
 import { useQuery, useMutation } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 import { Id } from "../../../convex/_generated/dataModel";
@@ -11,17 +12,19 @@ import HeartRateScanner from "../../components/HeartRateScanner";
 import MediaPipeEngine from "../../components/engines/MediaPipeEngine"; // Hand Tracker for UI
 import TouchlessCursor from "../../components/TouchlessCursor";
 import DwellButton from "../../components/DwellButton";
-import SquatSurfer from "@/components/games/SquatSurfer";
-import MuayThaiArena from "@/components/games/MuayThaiArena";
-import RichOrMess from "@/components/games/RichOrMess";
-import SquatSurferPoseEngine from "@/components/engines/SquatSurferPoseEngine";
-import MuayThaiPoseEngine from "@/components/engines/MuayThaiPoseEngine";
-import RichOrMessPoseEngine from "@/components/engines/RichOrMessPoseEngine";
-import FitQuest from "@/components/games/FitQuest";
-import FitQuestPoseEngine from "@/components/engines/FitQuestPoseEngine";
-import RPGFitQuest from "@/components/games/RPGFitQuest";
-import RPGFitQuestPoseEngine from "@/components/engines/RPGFitQuestPoseEngine";
 import GiveUpManager from "@/components/GiveUpManager";
+
+// Loaded on demand: each session only needs one game and its engine
+const SquatSurfer = dynamic(() => import("@/components/games/SquatSurfer"), { ssr: false });
+const MuayThaiArena = dynamic(() => import("@/components/games/MuayThaiArena"), { ssr: false });
+const RichOrMess = dynamic(() => import("@/components/games/RichOrMess"), { ssr: false });
+const SquatSurferPoseEngine = dynamic(() => import("@/components/engines/SquatSurferPoseEngine"), { ssr: false });
+const MuayThaiPoseEngine = dynamic(() => import("@/components/engines/MuayThaiPoseEngine"), { ssr: false });
+const RichOrMessPoseEngine = dynamic(() => import("@/components/engines/RichOrMessPoseEngine"), { ssr: false });
+const FitQuest = dynamic(() => import("@/components/games/FitQuest"), { ssr: false });
+const FitQuestPoseEngine = dynamic(() => import("@/components/engines/FitQuestPoseEngine"), { ssr: false });
+const RPGFitQuest = dynamic(() => import("@/components/games/RPGFitQuest"), { ssr: false });
+const RPGFitQuestPoseEngine = dynamic(() => import("@/components/engines/RPGFitQuestPoseEngine"), { ssr: false });
 
 type GamePhase = "PLAYING" | "POST_GAME_SCAN" | "RESULTS" | "RESTART_SCAN" | "SAVING";
 
@@ -38,9 +41,9 @@ export default function GameArena({ searchParams }: {
   const userId = searchParams.userId as Id<"users">;
   const gameName = searchParams.game || "Squat Surfer";
   const diff = searchParams.diff || "Easy";
-  const [currentRHR, setCurrentRHR] = useState(parseInt(searchParams.rhr || "0"));
+  const [currentRHR, setCurrentRHR] = useState(parseInt(searchParams.rhr || "0") || 0);
 
-  const activeUser = useQuery(api.users.getUserStats, userId ? { userId } : "skip");
+  const activeUser = useQuery(api.users.getPlayer, userId ? { userId } : "skip");
   const saveScore = useMutation(api.users.saveScore);
 
   const [phase, setPhase] = useState<GamePhase>("PLAYING");
@@ -60,9 +63,10 @@ export default function GameArena({ searchParams }: {
     }
   }, [phase]);
 
-  const handleEngineReady = () => {
+  // Stable reference: the pose engine restarts whenever this changes
+  const handleEngineReady = React.useCallback(() => {
     setIsEngineReady(true);
-  };
+  }, []);
 
   // Check if current game needs full screen background camera
   const isFullScreenCamera =
@@ -100,9 +104,14 @@ export default function GameArena({ searchParams }: {
 
   const handlePostGameScan = async (bpm: number) => {
     setPostGameHR(bpm);
-    await saveScore({
-      userId, gameName, mode: diff, score: finalScore, preGameHR: currentRHR, postGameHR: bpm
-    });
+    try {
+      await saveScore({
+        userId, gameName, mode: diff, score: finalScore, preGameHR: currentRHR, postGameHR: bpm
+      });
+    } catch (err) {
+      // Don't trap the player on the scan screen
+      console.error("Failed to save score:", err);
+    }
     setPhase("RESULTS");
   };
 

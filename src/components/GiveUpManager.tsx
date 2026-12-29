@@ -94,6 +94,7 @@ export default function GiveUpManager({
           runningMode: "VIDEO",
           numHands: 2,
         });
+        if (isDisposed) handLandmarker.close();
       } catch (err) {
         console.warn("GiveUpManager: HandLandmarker init warning:", err);
       }

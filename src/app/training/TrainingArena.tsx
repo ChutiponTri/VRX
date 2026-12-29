@@ -2,28 +2,32 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import dynamic from "next/dynamic";
 import { useQuery, useMutation } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 import { Id } from "../../../convex/_generated/dataModel";
 
 import { hrStore } from "@/components/hrStore";
+import { resetCircuit } from "@/lib/fitQuest";
 import TouchlessCursor from "@/components/TouchlessCursor";
 import DwellButton from "@/components/DwellButton";
 
-import SquatSurferPoseEngine from "@/components/engines/SquatSurferPoseEngine";
-import MuayThaiPoseEngine from "@/components/engines/MuayThaiPoseEngine";
-import RichOrMessPoseEngine from "@/components/engines/RichOrMessPoseEngine";
-import FitQuestPoseEngine from "@/components/engines/FitQuestPoseEngine";
-import RPGFitQuestPoseEngine from "@/components/engines/RPGFitQuestPoseEngine";
 import MediaPipeEngine from "@/components/engines/MediaPipeEngine";
 
-import SquatSurferTraining from "@/components/games/SquatSurferTraining";
-import RPGFitQuestTraining from "@/components/games/RPGFitQuestTraining";
-import RichOrMessTraining from "@/components/games/RichOrMessTraining";
-import MuayThaiArenaTraining from "@/components/games/MuayThaiArenaTraining";
-import FitQuestTraining from "@/components/games/FitQuestTraining";
 import RealtimeHRGraph from "@/components/RealtimeHRGraph";
 import GiveUpManager from "@/components/GiveUpManager";
+
+// Loaded on demand: each session only needs one game and its engine
+const SquatSurferPoseEngine = dynamic(() => import("@/components/engines/SquatSurferPoseEngine"), { ssr: false });
+const MuayThaiPoseEngine = dynamic(() => import("@/components/engines/MuayThaiPoseEngine"), { ssr: false });
+const RichOrMessPoseEngine = dynamic(() => import("@/components/engines/RichOrMessPoseEngine"), { ssr: false });
+const FitQuestPoseEngine = dynamic(() => import("@/components/engines/FitQuestPoseEngine"), { ssr: false });
+const RPGFitQuestPoseEngine = dynamic(() => import("@/components/engines/RPGFitQuestPoseEngine"), { ssr: false });
+const SquatSurferTraining = dynamic(() => import("@/components/games/SquatSurferTraining"), { ssr: false });
+const RPGFitQuestTraining = dynamic(() => import("@/components/games/RPGFitQuestTraining"), { ssr: false });
+const RichOrMessTraining = dynamic(() => import("@/components/games/RichOrMessTraining"), { ssr: false });
+const MuayThaiArenaTraining = dynamic(() => import("@/components/games/MuayThaiArenaTraining"), { ssr: false });
+const FitQuestTraining = dynamic(() => import("@/components/games/FitQuestTraining"), { ssr: false });
 
 // Added "CALIBRATING" to the phases
 type RoundPhase = "AWAITING_CONNECTION" | "CALIBRATING" | "PLAYING" | "REST" | "RESULTS";
@@ -45,8 +49,7 @@ export default function TrainingArena({ searchParams }: {
   const targetRounds = searchParams.rounds ? parseInt(searchParams.rounds) : 5;
   const roundDuration = searchParams.duration ? parseInt(searchParams.duration) : 180; // 3 min per round default
 
-  const activeUser = useQuery(api.users.getUserStats, userId ? { userId } : "skip");
-  const saveScore = useMutation(api.users.saveScore);
+  const activeUser = useQuery(api.users.getPlayer, userId ? { userId } : "skip");
   const saveTraining = useMutation(api.users.saveTrainingSession);
   const hrTimelineRef = useRef<number[]>([]);
   const hasSavedRef = useRef(false);
@@ -60,7 +63,8 @@ export default function TrainingArena({ searchParams }: {
 
   const [round, setRound] = useState(1);
   const [timeLeft, setTimeLeft] = useState(roundDuration);
-  const [cumulativeScore, setCumulativeScore] = useState(0);
+  const totalScoreRef = useRef(0);
+  const gaveUpRef = useRef(false);
 
   const [targetMin, setTargetMin] = useState(0);
   const [targetMax, setTargetMax] = useState(0);
@@ -86,13 +90,15 @@ export default function TrainingArena({ searchParams }: {
     }
   }, [phase]);
 
-  const handleEngineReady = () => {
+  // Stable reference: the pose engine restarts whenever this changes
+  const handleEngineReady = React.useCallback(() => {
     setIsEngineReady(true);
-  };
+  }, []);
 
 
-  // Clean up Bluetooth on unmount
+  // Start FitQuest from its first exercise; clean up Bluetooth on unmount
   useEffect(() => {
+    resetCircuit();
     return () => {
       hrStore.disconnect();
     };
@@ -181,25 +187,30 @@ export default function TrainingArena({ searchParams }: {
 
   // 1. Wrap handleGameOver in useCallback so its reference never changes
   const handleGameOver = React.useCallback((roundScore: number) => {
-    setCumulativeScore(prev => prev + roundScore);
+    totalScoreRef.current += roundScore;
   }, []);
 
   const handleGiveUp = React.useCallback(() => {
-    if (!hasSavedRef.current) {
-      hasSavedRef.current = true;
-      saveTraining({
-        userId,
-        gameName,
-        difficulty: diff,
-        totalScore: cumulativeScore,
-        roundsCompleted: Math.max(1, round - 1),
-        hrTargetMin: targetMin,
-        hrTargetMax: targetMax,
-        hrTimeline: hrTimelineRef.current,
-      }).catch(err => console.error("Failed to save training session on give up:", err));
-    }
+    gaveUpRef.current = true;
     setPhase("RESULTS");
-  }, [userId, gameName, diff, cumulativeScore, round, targetMin, targetMax, saveTraining]);
+  }, []);
+
+  // Save once, on the results screen. The game reports its round score while
+  // unmounting, so saving any earlier would lose the final round.
+  useEffect(() => {
+    if (phase !== "RESULTS" || hasSavedRef.current) return;
+    hasSavedRef.current = true;
+    saveTraining({
+      userId,
+      gameName,
+      difficulty: diff,
+      totalScore: totalScoreRef.current,
+      roundsCompleted: gaveUpRef.current ? Math.max(1, round - 1) : targetRounds,
+      hrTargetMin: targetMin,
+      hrTargetMax: targetMax,
+      hrTimeline: hrTimelineRef.current,
+    }).catch(err => console.error("Failed to save training session:", err));
+  }, [phase, userId, gameName, diff, round, targetRounds, targetMin, targetMax, saveTraining]);
 
   // 2. Shield the Game component from UI state changes (Timer/HR)
   const renderedGame = React.useMemo(() => {
@@ -231,7 +242,7 @@ export default function TrainingArena({ searchParams }: {
       case "RPG Fit Quest": return <RPGFitQuestPoseEngine videoRef={bgVideoRef} canvasRef={poseCanvasRef} onReady={handleEngineReady} />;
       default: return null;
     }
-  }, [gameName]);
+  }, [gameName, handleEngineReady]);
 
   const handlePhysicalConnect = async () => {
     setConnectionError(null);
@@ -355,23 +366,6 @@ export default function TrainingArena({ searchParams }: {
 
     if (phase === "PLAYING") {
       if (round >= targetRounds) {
-
-        // 👉 พระเอกของเราอยู่ตรงนี้ค่ะ! เช็คว่าเซฟไปหรือยัง ถ้ายัง ถึงจะยอมยิง API
-        if (!hasSavedRef.current) {
-          hasSavedRef.current = true; // ล็อคทันที ป้องกันยิงซ้ำรอบสอง
-
-          saveTraining({
-            userId,
-            gameName,
-            difficulty: diff,
-            totalScore: cumulativeScore,
-            roundsCompleted: targetRounds,
-            hrTargetMin: targetMin,
-            hrTargetMax: targetMax,
-            hrTimeline: hrTimelineRef.current,
-          }).catch(err => console.error("Failed to save training session:", err));
-        }
-
         setPhase("RESULTS");
       } else {
         setPhase("REST");
@@ -382,7 +376,7 @@ export default function TrainingArena({ searchParams }: {
       setRound(r => r + 1);
       setTimeLeft(roundDuration);
     }
-  }, [timeLeft, phase, round, targetRounds, roundDuration, cumulativeScore, targetMin, targetMax, userId, gameName, diff, saveTraining]);
+  }, [timeLeft, phase, round, targetRounds, roundDuration]);
 
   if (!activeUser?.user) return <div className="min-h-screen bg-slate-950 flex items-center justify-center text-white">Loading...</div>;
 
@@ -621,8 +615,6 @@ export default function TrainingArena({ searchParams }: {
             <span className="animate-pulse">♥</span>
             <span className="font-mono font-bold">HR: {displayHR} BPM</span>
           </div>
-
-          {gameName === "FitQuest" && <FitQuestPoseEngine videoRef={bgVideoRef} canvasRef={poseCanvasRef} />}
         </div>
       )}
 

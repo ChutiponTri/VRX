@@ -11,7 +11,6 @@ export default function MediaPipeEngine() {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [isLoaded, setIsLoaded] = useState(false);
-  const initialized = useRef(false); 
 
   // --- Draggable Panel State ---
   // Fallback position is y:120 (safely below the back button)
@@ -28,10 +27,9 @@ export default function MediaPipeEngine() {
   }, []);
 
   useEffect(() => {
-    if (initialized.current) return;
-    initialized.current = true;
-
     let handLandmarker: HandLandmarker;
+    let stream: MediaStream | undefined;
+    let disposed = false;
     let animationFrameId: number;
     let drawingUtils: DrawingUtils | null = null; 
 
@@ -48,12 +46,20 @@ export default function MediaPipeEngine() {
         runningMode: "VIDEO",
         numHands: 1,
       });
+      if (disposed) {
+        handLandmarker.close();
+        return;
+      }
 
       if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
         try {
-          const stream = await navigator.mediaDevices.getUserMedia({ 
+          stream = await navigator.mediaDevices.getUserMedia({ 
             video: { width: 640, height: 480, facingMode: "user" } 
           });
+          if (disposed) {
+            stream.getTracks().forEach((t) => t.stop());
+            return;
+          }
           if (videoRef.current) {
             videoRef.current.srcObject = stream;
             videoRef.current.onloadeddata = () => {
@@ -68,6 +74,7 @@ export default function MediaPipeEngine() {
     };
 
     const predictWebcam = () => {
+      if (disposed) return;
       if (!videoRef.current || !canvasRef.current || !handLandmarker) return;
 
       if (canvasRef.current.width !== videoRef.current.videoWidth) {
@@ -130,11 +137,11 @@ export default function MediaPipeEngine() {
     initializeMediaPipe();
 
     return () => {
+      disposed = true;
       cancelAnimationFrame(animationFrameId);
       if (handLandmarker) handLandmarker.close();
-      if (videoRef.current?.srcObject) {
-        (videoRef.current.srcObject as MediaStream).getTracks().forEach(track => track.stop());
-      }
+      // Not via videoRef: React has already cleared it when this runs on unmount
+      stream?.getTracks().forEach((t) => t.stop());
     };
   }, []);
 

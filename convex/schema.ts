@@ -33,9 +33,28 @@ export default defineSchema({
     hrAverage: v.number(),
     hrPeak: v.number(),
     
-    // The time-series data for charting (Array of numbers)
-    hrTimeline: v.array(v.number()), 
-    
+    // Only on older sessions; new ones store the series in hr_timelines
+    hrTimeline: v.optional(v.array(v.number())),
+
     playedAt: v.number(),
   }).index("by_user", ["userId"]),
+
+  // Heart-rate series (1 point / 5 s), split out so listing sessions stays cheap
+  hr_timelines: defineTable({
+    sessionId: v.id("training_sessions"),
+    hrTimeline: v.array(v.number()),
+  }).index("by_session", ["sessionId"]),
+
+  admin_sessions: defineTable({
+    tokenHash: v.string(),
+    expiresAt: v.number(),
+  })
+    .index("by_token_hash", ["tokenHash"])
+    .index("by_expiry", ["expiresAt"]),
+
+  rate_limits: defineTable({
+    key: v.string(),
+    count: v.number(),
+    windowStart: v.number(),
+  }).index("by_key", ["key"]),
 });

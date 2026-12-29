@@ -37,14 +37,12 @@ function isVisible(...pts: Pt[]) {
 }
 
 export default function RPGFitQuestPoseEngine({ videoRef, canvasRef, onReady }: EngineProps) {
-  const initialized = useRef(false);
   const hasTriggeredReady = useRef(false);
 
   useEffect(() => {
-    if (initialized.current) return;
-    initialized.current = true;
-
     let poseLandmarker: PoseLandmarker;
+    let stream: MediaStream | undefined;
+    let disposed = false;
     let rafId: number;
     let drawingUtils: DrawingUtils | null = null;
 
@@ -79,9 +77,17 @@ export default function RPGFitQuestPoseEngine({ videoRef, canvasRef, onReady }: 
         runningMode: "VIDEO",
         numPoses: 1,
       });
+      if (disposed) {
+        poseLandmarker.close();
+        return;
+      }
 
       if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-        const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480, facingMode: "user" } });
+        stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480, facingMode: "user" } });
+        if (disposed) {
+          stream.getTracks().forEach((t) => t.stop());
+          return;
+        }
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
           videoRef.current.onloadeddata = () => processWebcam();
@@ -90,6 +96,7 @@ export default function RPGFitQuestPoseEngine({ videoRef, canvasRef, onReady }: 
     };
 
     const processWebcam = () => {
+      if (disposed) return;
       if (!videoRef.current || !canvasRef.current || !poseLandmarker) return;
       if (videoRef.current.readyState < 2 || videoRef.current.videoWidth === 0) {
         rafId = requestAnimationFrame(processWebcam);
@@ -291,11 +298,11 @@ export default function RPGFitQuestPoseEngine({ videoRef, canvasRef, onReady }: 
     setupAI();
 
     return () => {
+      disposed = true;
       cancelAnimationFrame(rafId);
       if (poseLandmarker) poseLandmarker.close();
-      if (videoRef.current?.srcObject) {
-        (videoRef.current.srcObject as MediaStream).getTracks().forEach((t) => t.stop());
-      }
+      // Not via videoRef: React has already cleared it when this runs on unmount
+      stream?.getTracks().forEach((t) => t.stop());
     };
   }, [canvasRef, videoRef, onReady]);
 

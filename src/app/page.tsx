@@ -34,6 +34,7 @@ export default function AppEntry() {
   const [sessionRounds, setSessionRounds] = useState<5 | 10>(5);
   const [newName, setNewName] = useState("");
   const [newAge, setNewAge] = useState("");
+  const [createFailed, setCreateFailed] = useState(false);
 
   // Convex DB Hooks
   const users = useQuery(api.users.getAllUsers);
@@ -74,22 +75,27 @@ export default function AppEntry() {
   };
 
   const handleKeyPress = (key: string) => {
-    if (step === "CREATE_NAME") setNewName((prev) => prev + key);
-    if (step === "CREATE_AGE") setNewAge((prev) => prev + key);
+    if (step === "CREATE_NAME") setNewName((prev) => (prev + key).slice(0, 40));
+    if (step === "CREATE_AGE") setNewAge((prev) => (prev + key).slice(0, 3));
   };
   const handleBackspace = () => {
     if (step === "CREATE_NAME") setNewName((prev) => prev.slice(0, -1));
     if (step === "CREATE_AGE") setNewAge((prev) => prev.slice(0, -1));
   };
   const handleEnter = () => {
-    if (step === "CREATE_NAME" && newName.length > 0) setStep("CREATE_AGE");
-    if (step === "CREATE_AGE" && newAge.length > 0) setStep("CREATE_PROFILE");
+    if (step === "CREATE_NAME" && newName.trim().length > 0) setStep("CREATE_AGE");
+    if (step === "CREATE_AGE" && parseInt(newAge) >= 1 && parseInt(newAge) <= 120) setStep("CREATE_PROFILE");
   };
 
   const handleCreateProfile = async (profile: "General" | "Patient") => {
-    const id = await createUser({ name: newName, age: parseInt(newAge), profile });
-    setSelectedUserId(id);
-    setStep("DASHBOARD");
+    setCreateFailed(false);
+    try {
+      const id = await createUser({ name: newName, age: parseInt(newAge), profile });
+      setSelectedUserId(id);
+      setStep("DASHBOARD");
+    } catch {
+      setCreateFailed(true);
+    }
   };
 
   const selectDifficultyAndScan = (difficulty: string) => {
@@ -271,6 +277,7 @@ export default function AppEntry() {
         {step === "CREATE_PROFILE" && (
           <div className="flex flex-col items-center">
             <h2 className="text-3xl mb-8 uppercase">Select Health Profile</h2>
+            {createFailed && <p className="text-rose-400 mb-6">สร้างผู้เล่นไม่สำเร็จ กรุณาลองใหม่อีกครั้ง</p>}
             <div className="flex gap-8">
               <DwellButton onClick={() => handleCreateProfile("General")} className="w-80 h-64 bg-slate-800 border-2 border-cyan-600 hover:border-cyan-400 p-8 text-left" activeColor="bg-cyan-500">
                 <h3 className="text-3xl font-bold text-cyan-400 mb-4">GENERAL</h3>
@@ -374,8 +381,8 @@ export default function AppEntry() {
               </div>
             )}
 
-            {/* Session Duration Selector: only shown in Pro mode, and only for time-based games */}
-            {isProMode && selectedGame !== "FitQuest" && (
+            {/* Session Duration Selector: only shown in Pro mode */}
+            {isProMode && (
             <div className="w-full max-w-2xl bg-slate-900/80 border border-slate-700/80 rounded-2xl p-4 mb-8 backdrop-blur-md flex flex-col items-center">
               <span className="text-xs uppercase tracking-widest text-slate-400 font-bold mb-3">
                 Workout Duration (เลือกระยะเวลาการเล่น)
@@ -421,7 +428,7 @@ export default function AppEntry() {
             )}
             {isProMode && selectedGame === "FitQuest" && (
               <div className="w-full max-w-2xl bg-slate-800/60 border border-slate-700/50 rounded-2xl p-4 mb-8 text-center">
-                <span className="text-sm text-slate-400">🏋️ FitQuest Pro: นับ reps ตลอด session — Polar HR จะปรับความเข้มให้อัตโนมัติ</span>
+                <span className="text-sm text-slate-400">🏋️ FitQuest Pro: ทำ 4 ท่าสลับกันเหมือนโหมดปกติ (มีพักระหว่างท่า) วนจนครบเวลาที่เลือก</span>
               </div>
             )}
 
