@@ -1,5 +1,14 @@
 @import "tailwindcss";
 
+/* Small laptops */
+@custom-variant short (@media (max-height: 799px));
+/* Phones in either orientation */
+@custom-variant compact {
+  @media (max-width: 767px), (max-height: 599px) {
+    @slot;
+  }
+}
+
 :root {
   --background: #ffffff;
   --foreground: #171717;
@@ -23,4 +32,37 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
+}
+
+/* Heart-rate warning: kept clear of the HUD panels at every size */
+.hr-warning-box {
+  position: fixed;
+  left: 50%;
+  top: 30%;
+  width: max-content;
+  max-width: min(26rem, calc(100vw - 2rem));
+  transform: translateX(-50%);
+}
+/* Portrait tablets: centre it in the space left of the 17rem status column */
+@media (min-width: 768px) and (max-width: 1023px) and (min-height: 600px) {
+  .hr-warning-box {
+    left: calc((100vw - 17rem) / 2);
+    top: max(34%, 300px);
+  }
+}
+/* Phones: below the game box when upright, between the side boxes when sideways */
+@media (max-width: 767px) and (orientation: portrait) {
+  .hr-warning-box {
+    top: max(30%, 250px);
+  }
+}
+@media (max-height: 599px) and (orientation: landscape) {
+  .hr-warning-box {
+    left: calc(50% + 60px);
+    max-width: min(26rem, calc(100vw - 376px));
+  }
+}
+/* FitQuest already shows a full-screen rest or countdown */
+.arena:has([data-rest-overlay]) .hr-warning {
+  display: none;
 }

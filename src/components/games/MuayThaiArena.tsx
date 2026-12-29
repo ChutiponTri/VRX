@@ -2,7 +2,9 @@
 
 import React, { useEffect, useRef } from "react";
 import { useSearchParams } from "next/navigation";
+import { isUnderHud } from "@/lib/hudArea";
 import { poseState } from "@/components/poseStore";
+import { scoreStore } from "@/components/scoreStore";
 
 interface GameProps {
   onGameOver: (score: number) => void;
@@ -92,10 +94,19 @@ export default function MuayThaiArena({ onGameOver }: GameProps) {
     const createBalloon = (w: number, h: number, time: number): BalloonTarget => {
       const radius = 55;
       const margin = 100;
+      // Never under a panel, where the player couldn't see it
+      let x = 0;
+      let y = 0;
+      for (let tries = 0; tries < 20; tries++) {
+        x = Math.random() * (w - margin * 2) + margin;
+        y = Math.random() * (h - margin * 2) + margin;
+        if (!isUnderHud(x, y, radius)) break;
+      }
+
       return {
         id: targetIdCounter++,
-        x: Math.random() * (w - margin * 2) + margin,
-        y: Math.random() * (h - margin * 2) + margin,
+        x,
+        y,
         radius,
         color: colors[Math.floor(Math.random() * colors.length)],
         active: true,
@@ -182,6 +193,7 @@ export default function MuayThaiArena({ onGameOver }: GameProps) {
         const dist = Math.hypot(limb.x - t.x, limb.y - t.y);
         if (dist < t.radius + 30) { // Collision Radius Forgiveness
           state.score += points;
+          scoreStore.current = state.score;
           t.active = false;
           sounds[type]();
           hitEffects.push({ 
@@ -296,18 +308,18 @@ export default function MuayThaiArena({ onGameOver }: GameProps) {
       <canvas ref={canvasRef} className="absolute inset-0 z-20 pointer-events-none" />
 
       {/* Muay Thai HUD */}
-      <div className="absolute top-4 left-4 z-30 flex flex-col gap-4 pointer-events-none">
-        <div className="bg-slate-900/80 border border-red-500/50 rounded-xl p-4 w-48 shadow-lg backdrop-blur-md">
-          <div className="text-xs text-slate-400 font-bold tracking-wider">SCORE</div>
-          <div ref={scoreRef} className="text-4xl font-black text-yellow-400">0</div>
+      <div data-hud="game" className="absolute top-4 left-4 compact:top-(--hud-top) compact:left-2 z-30 flex flex-col compact:flex-row gap-4 compact:gap-2 pointer-events-none">
+        <div className="bg-slate-900/80 border border-red-500/50 rounded-xl p-4 w-48 compact:w-auto compact:px-3 compact:py-1.5 shadow-lg backdrop-blur-md">
+          <div className="text-xs compact:text-[9px] text-slate-400 font-bold tracking-wider">SCORE</div>
+          <div ref={scoreRef} className="text-4xl compact:text-2xl font-black text-yellow-400">0</div>
         </div>
 
-        <div className="bg-slate-900/80 border border-red-500/50 rounded-xl p-4 w-48 shadow-lg backdrop-blur-md">
-          <div className="text-xs text-slate-400 font-bold tracking-wider">TIME LEFT</div>
-          <div ref={timeRef} className="text-3xl font-bold text-red-400 font-mono">3:00</div>
+        <div className="bg-slate-900/80 border border-red-500/50 rounded-xl p-4 w-48 compact:w-auto compact:px-3 compact:py-1.5 shadow-lg backdrop-blur-md">
+          <div className="text-xs compact:text-[9px] text-slate-400 font-bold tracking-wider">TIME LEFT</div>
+          <div ref={timeRef} className="text-3xl compact:text-2xl font-bold text-red-400 font-mono">3:00</div>
         </div>
 
-        <div className="bg-slate-900/80 border border-red-500/50 rounded-xl p-4 w-48 shadow-lg backdrop-blur-md">
+        <div className="bg-slate-900/80 border border-red-500/50 rounded-xl p-4 w-48 compact:hidden shadow-lg backdrop-blur-md">
           <div className="text-xs text-slate-400 font-bold tracking-wider">MODE</div>
           <div className="text-xl font-bold text-white">{difficulty}</div>
         </div>

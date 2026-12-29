@@ -177,10 +177,10 @@ export default function GiveUpManager({
     <>
       {/* Standby hint — only when inactive */}
       {!isActive && (
-        <div className="fixed bottom-4 right-4 z-40 pointer-events-none opacity-60">
+        <div data-hud="hint" className="fixed bottom-4 right-4 compact:bottom-2 compact:right-2 z-40 pointer-events-none opacity-60">
           <div className="bg-slate-900/80 backdrop-blur-md border border-slate-700/80 rounded-full px-3 py-1.5 flex items-center gap-2 shadow-lg">
             <span className="text-base">✌️</span>
-            <span className="text-[11px] font-medium text-slate-300">
+            <span className="text-[11px] compact:text-[10px] font-medium text-slate-300">
               ชู 2 นิ้วค้างไว้ {holdDuration} วินาทีเพื่อยอมแพ้
             </span>
           </div>

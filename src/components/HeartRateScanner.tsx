@@ -178,11 +178,11 @@ export default function HeartRateScanner({ onComplete }: HeartRateScannerProps) 
   }, []);
 
   return (
-    <div className="flex flex-col items-center bg-slate-900 border-2 border-slate-700 p-6 rounded-2xl max-w-xl w-full mx-auto">
-      <h3 className="text-2xl font-bold text-cyan-400 mb-2">Resting Heart Rate Monitor</h3>
-      <p className="text-slate-400 mb-6">{status}</p>
+    <div className="flex flex-col items-center bg-slate-900 border-2 border-slate-700 p-6 compact:p-3 rounded-2xl max-w-xl w-full mx-auto">
+      <h3 className="text-2xl compact:text-lg text-center font-bold text-cyan-400 mb-2 compact:mb-1">Resting Heart Rate Monitor</h3>
+      <p className="text-slate-400 mb-6 compact:mb-3 text-center">{status}</p>
 
-      <div className="relative w-full aspect-video bg-black rounded-lg overflow-hidden mb-6">
+      <div className="relative w-full aspect-video compact:landscape:w-64 bg-black rounded-lg overflow-hidden mb-6 compact:mb-3">
         <video ref={videoRef} className="absolute inset-0 w-full h-full object-cover scale-x-[-1]" autoPlay playsInline muted />
         <canvas ref={overlayRef} className="absolute inset-0 w-full h-full object-cover scale-x-[-1]" />
         

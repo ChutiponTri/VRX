@@ -4,6 +4,7 @@ import React, { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { poseState } from "@/components/poseStore";
 import { hrStore } from "@/components/hrStore";
+import { performanceStore } from "@/components/performanceStore";
 
 interface GameProps {
   onGameOver: (score: number) => void; // We will only call this when the 10 rounds are fully done
@@ -421,9 +422,11 @@ export default function SquatSurferTraining({ onGameOver }: GameProps) {
         const obs = obstacles[i];
         obs.mesh.position.z += moveStep;
         
+        // Covers the whole distance moved this frame, so that thin obstacles
+        // can't skip past the player at high intensity or low frame rates
         const obsBox = new THREE.Box3().setFromCenterAndSize(
-          new THREE.Vector3(obs.mesh.position.x, obs.hitY, obs.mesh.position.z),
-          new THREE.Vector3(obs.hitW, obs.hitH, obs.hitD)
+          new THREE.Vector3(obs.mesh.position.x, obs.hitY, obs.mesh.position.z - moveStep / 2),
+          new THREE.Vector3(obs.hitW, obs.hitH, obs.hitD + moveStep)
         );
 
         // CHECK COLLISION (Only if not invincible)
@@ -432,6 +435,7 @@ export default function SquatSurferTraining({ onGameOver }: GameProps) {
           
           // TRAINING MODE CHANGE: Lose points and flash red, but KEEP RUNNING
           state.score = Math.max(0, state.score - 5);
+          performanceStore.miss();
           if (scoreRef.current) scoreRef.current.innerText = state.score.toString();
           
           state.isInvincible = true;
@@ -443,6 +447,8 @@ export default function SquatSurferTraining({ onGameOver }: GameProps) {
         }
 
         if (obs.mesh.position.z > 25) {
+          // Only 1 obstacle in 3 is in the player's lane, so standing still avoids most
+          performanceStore.hit(1 / 3);
           scene.remove(obs.mesh);
           obstacles.splice(i, 1);
         }
@@ -498,24 +504,24 @@ export default function SquatSurferTraining({ onGameOver }: GameProps) {
     <>
       <div ref={containerRef} className="absolute inset-0 z-10 pointer-events-none" />
       
-      <div className="absolute top-6 w-full z-30 flex justify-center pointer-events-none px-4">
+      <div className="absolute top-6 compact:top-(--hud-top) w-full z-30 flex justify-center max-lg:justify-start compact:justify-start pointer-events-none px-4 compact:px-2">
         {/* Glassmorphism UI - Removed Speed for Training Mode */}
-        <div className="bg-white/70 backdrop-blur-xl border border-white/50 rounded-[2rem] px-8 py-4 flex gap-8 items-center shadow-[0_8px_32px_rgba(0,0,0,0.1)]">
+        <div data-hud="game" className="bg-white/70 backdrop-blur-xl border border-white/50 rounded-[2rem] compact:rounded-xl px-8 max-lg:px-5 compact:px-3 py-4 compact:py-1.5 flex gap-8 max-lg:gap-3 compact:gap-2 items-center shadow-[0_8px_32px_rgba(0,0,0,0.1)]">
           <div className="flex items-center gap-4">
-            <div className="w-14 h-14 rounded-full bg-gradient-to-br from-amber-300 to-orange-500 flex items-center justify-center text-white shadow-lg shadow-orange-500/30">
+            <div className="compact:hidden w-14 h-14 rounded-full bg-gradient-to-br from-amber-300 to-orange-500 flex items-center justify-center text-white shadow-lg shadow-orange-500/30">
                <span className="text-2xl font-bold">💎</span>
             </div>
             <div className="flex flex-col">
-              <span className="text-[11px] text-slate-500 font-bold tracking-widest uppercase">SCORE</span>
-              <span ref={scoreRef} className="text-3xl font-black text-slate-800 font-mono tracking-tight leading-none">0</span>
+              <span className="text-[11px] compact:text-[9px] text-slate-500 font-bold tracking-widest compact:tracking-normal uppercase">SCORE</span>
+              <span ref={scoreRef} className="text-3xl compact:text-lg font-black text-slate-800 font-mono tracking-tight leading-none">0</span>
             </div>
           </div>
           
-          <div className="w-px h-12 bg-slate-300/60 rounded-full"></div>
+          <div className="w-px h-12 compact:h-7 bg-slate-300/60 rounded-full"></div>
 
           <div className="flex flex-col items-center px-2">
-            <span className="text-[11px] text-slate-500 font-bold tracking-widest uppercase">DISTANCE</span>
-            <span ref={distanceRef} className="text-xl font-bold text-emerald-500 font-mono">0m</span>
+            <span className="text-[11px] compact:text-[9px] text-slate-500 font-bold tracking-widest compact:tracking-normal uppercase">DISTANCE</span>
+            <span ref={distanceRef} className="text-xl compact:text-base font-bold text-emerald-500 font-mono">0m</span>
           </div>
         </div>
       </div>

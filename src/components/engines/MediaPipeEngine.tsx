@@ -7,24 +7,17 @@ import { cursorState } from "../cursorStore";
 const CONNECTOR_STYLE = { color: "#00FF00", lineWidth: 3 };
 const LANDMARK_STYLE = { color: "#FF0000", lineWidth: 2 };
 
-export default function MediaPipeEngine() {
+/** `inFlow`: on anything smaller than a full-height desktop, sit in the page after the content instead of floating over it. */
+export default function MediaPipeEngine({ inFlow = false }: { inFlow?: boolean }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [isLoaded, setIsLoaded] = useState(false);
 
   // --- Draggable Panel State ---
-  // Fallback position is y:120 (safely below the back button)
-  const [position, setPosition] = useState({ x: 20, y: 120 }); 
+  // How far it was dragged from its CSS corner
+  const [position, setPosition] = useState({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState(false);
   const dragOffset = useRef({ x: 0, y: 0 });
-
-  // Move camera to Top-Right corner dynamically on client load
-  useEffect(() => {
-    if (typeof window !== "undefined") {
-      // 240px (panel width) + 40px (padding) = 280px from the right edge
-      setPosition({ x: window.innerWidth - 265, y: 112 });
-    }
-  }, []);
 
   useEffect(() => {
     let handLandmarker: HandLandmarker;
@@ -157,15 +150,16 @@ export default function MediaPipeEngine() {
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!isDragging) return;
-    let newX = e.clientX - dragOffset.current.x;
-    let newY = e.clientY - dragOffset.current.y;
-
-    const panelWidth = 240; 
-    const panelHeight = 160;
-    newX = Math.max(0, Math.min(newX, window.innerWidth - panelWidth));
-    newY = Math.max(0, Math.min(newY, window.innerHeight - panelHeight));
-
-    setPosition({ x: newX, y: newY });
+    // Keep the whole panel on screen
+    const rect = e.currentTarget.getBoundingClientRect();
+    const homeX = rect.left - position.x;
+    const homeY = rect.top - position.y;
+    const newX = homeX + e.clientX - dragOffset.current.x;
+    const newY = homeY + e.clientY - dragOffset.current.y;
+    setPosition({
+      x: Math.max(0, Math.min(newX, window.innerWidth - rect.width)) - homeX,
+      y: Math.max(0, Math.min(newY, window.innerHeight - rect.height)) - homeY,
+    });
   };
 
   const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -175,17 +169,15 @@ export default function MediaPipeEngine() {
 
   return (
     <>
-      {!isLoaded && (
-        <div className="fixed top-4 right-4 bg-slate-800 text-cyan-400 px-4 py-2 rounded-lg border border-cyan-400/50 z-50 animate-pulse">
-          Initializing Camera & AI...
-        </div>
-      )}
-
       <div
-        className="fixed z-40 flex flex-col bg-slate-900 border-2 border-slate-700 rounded-xl overflow-hidden shadow-2xl transition-shadow"
+        data-hud="preview"
+        className={`fixed right-4 top-28 w-60 max-xl:w-40 compact:w-28 ${
+          inFlow
+            ? "max-xl:static max-xl:shrink-0 max-xl:mt-4 short:static short:shrink-0 short:mt-4 short:w-40 compact:static compact:shrink-0 compact:mt-3"
+            : "max-xl:top-auto max-xl:bottom-4 compact:top-auto compact:bottom-2 compact:right-2"
+        } z-40 flex flex-col bg-slate-900 border-2 border-slate-700 rounded-xl overflow-hidden shadow-2xl transition-shadow`}
         style={{ 
           transform: `translate(${position.x}px, ${position.y}px)`,
-          width: '240px',
           boxShadow: isDragging ? '0 0 20px rgba(34,211,238,0.4)' : '0 10px 15px -3px rgba(0,0,0,0.5)',
           touchAction: 'none' 
         }}
@@ -194,7 +186,7 @@ export default function MediaPipeEngine() {
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
       >
-        <div className="w-full bg-slate-800 h-6 flex items-center justify-center cursor-move">
+        <div className="w-full bg-slate-800 h-6 compact:h-4 flex items-center justify-center cursor-move">
           <div className="w-8 h-1 bg-slate-600 rounded-full" />
         </div>
         
@@ -210,6 +202,11 @@ export default function MediaPipeEngine() {
             ref={canvasRef}
             className="absolute inset-0 w-full h-full object-cover scale-x-[-1] pointer-events-none"
           />
+          {!isLoaded && (
+            <div className="absolute inset-0 flex items-center justify-center text-center text-xs text-cyan-400 animate-pulse">
+              กำลังเปิดกล้อง...
+            </div>
+          )}
         </div>
       </div>
     </>

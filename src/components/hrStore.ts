@@ -3,6 +3,7 @@
 export const hrStore = {
   currentHR: 0,
   intensityMultiplier: 1.0, 
+  belowZoneTicks: 0, // see lib/intensity.ts
   device: null as BluetoothDevice | null,
   characteristic: null as BluetoothRemoteGATTCharacteristic | null,
   isConnecting: false,
@@ -115,6 +116,7 @@ export const hrStore = {
 
     this.currentHR = 0;
     this.intensityMultiplier = 1.0;
+    this.belowZoneTicks = 0;
   },
 
   disconnect() {

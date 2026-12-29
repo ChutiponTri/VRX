@@ -135,9 +135,9 @@ function StatCard({
     purple: "from-purple-900/40 border-purple-800 text-purple-400",
   };
   return (
-    <div className={`bg-gradient-to-br ${colors[color]} border rounded-2xl p-5 flex flex-col gap-1`}>
-      <span className="text-slate-400 text-sm">{label}</span>
-      <span className="text-4xl font-extrabold">{value}</span>
+    <div className={`bg-gradient-to-br ${colors[color]} border rounded-2xl p-5 max-sm:p-3 flex flex-col gap-1`}>
+      <span className="text-slate-400 text-sm max-sm:text-xs">{label}</span>
+      <span className="text-4xl max-sm:text-2xl font-extrabold">{value}</span>
     </div>
   );
 }
@@ -169,7 +169,7 @@ function UserRow({
 
   return (
     <div
-      className={`flex items-center justify-between px-6 py-4 transition-colors ${
+      className={`flex max-sm:flex-col sm:items-center justify-between gap-3 px-6 max-sm:px-4 py-4 transition-colors ${
         isDeleting ? "opacity-40 pointer-events-none" : "hover:bg-slate-800/40"
       }`}
     >
@@ -189,7 +189,7 @@ function UserRow({
         </div>
       </div>
 
-      <div className="flex items-center gap-3 shrink-0">
+      <div className="flex items-center max-sm:self-end gap-3 shrink-0">
         {confirmingDelete ? (
           <>
             <span className="text-rose-400 text-sm font-medium mr-1">ยืนยันลบ?</span>
@@ -276,12 +276,12 @@ function AdminPanel({ token, logout }: { token: string; logout: () => void }) {
   };
 
   return (
-    <main className="min-h-screen bg-slate-950 text-white p-8">
+    <main className="min-h-dvh bg-slate-950 text-white p-8 max-sm:p-4">
       <div className="max-w-5xl mx-auto">
         {/* Header */}
-        <div className="flex items-center justify-between mb-10">
+        <div className="flex max-sm:flex-col sm:items-center justify-between gap-4 mb-10 compact:mb-5">
           <div>
-            <h1 className="text-4xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-rose-400 to-orange-400">
+            <h1 className="text-4xl max-sm:text-2xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-rose-400 to-orange-400">
               🛡️ VRX Admin Panel
             </h1>
             <p className="text-slate-400 mt-1">จัดการข้อมูลบัญชีผู้ใช้ทั้งหมด</p>
@@ -303,7 +303,7 @@ function AdminPanel({ token, logout }: { token: string; logout: () => void }) {
         </div>
 
         {/* Stats */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-10">
+        <div className="grid grid-cols-3 gap-4 max-sm:gap-2 mb-10 compact:mb-5">
           <StatCard label="ผู้ใช้ทั้งหมด" value={users?.length ?? "..."} color="cyan" />
           <StatCard
             label="โปรไฟล์ General"

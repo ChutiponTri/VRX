@@ -4,6 +4,7 @@ import React, { useEffect, useRef } from "react";
 import { useSearchParams } from "next/navigation";
 import { poseState } from "@/components/poseStore";
 import { hrStore } from "@/components/hrStore";
+import { performanceStore } from "@/components/performanceStore";
 
 interface GameProps {
   onGameOver: (score: number) => void;
@@ -251,6 +252,7 @@ export default function RichOrMessTraining({ onGameOver, initialScore = 0 }: Gam
             state.floatingTexts.push({ x: itemScreenX, y: basketY, text: `-฿${penalty}`, color: '#ef4444', life: 1.0 }); 
           } else {
             state.score += item.value;
+            performanceStore.hit();
             if (scoreRef.current) scoreRef.current.innerText = `฿${state.score.toLocaleString()}`;
             
             if (item.type === 'gold') {
@@ -265,7 +267,10 @@ export default function RichOrMessTraining({ onGameOver, initialScore = 0 }: Gam
           continue;
         }
 
-        if (item.y > 1.1) state.items.splice(i, 1);
+        if (item.y > 1.1) {
+          if (item.type !== 'poop') performanceStore.miss();
+          state.items.splice(i, 1);
+        }
       }
 
       // --- 4. Floating Text Animations ---
@@ -302,10 +307,10 @@ export default function RichOrMessTraining({ onGameOver, initialScore = 0 }: Gam
     <>
       <canvas ref={canvasRef} className="absolute inset-0 z-20 pointer-events-none" />
 
-      <div className="absolute top-4 left-4 z-30 flex flex-col gap-4 pointer-events-none">
-        <div className="bg-slate-900/80 border border-yellow-500/50 rounded-xl p-6 min-w-62.5 shadow-lg backdrop-blur-md">
-          <div className="text-xs text-yellow-400 font-bold tracking-widest uppercase mb-1">ยอดเงินสะสม</div>
-          <div ref={scoreRef} className="text-5xl font-black text-white">฿{initialScore.toLocaleString()}</div>
+      <div data-hud="game" className="absolute top-4 left-4 compact:top-(--hud-top) compact:left-2 z-30 flex flex-col compact:flex-row gap-4 compact:gap-2 pointer-events-none">
+        <div className="bg-slate-900/80 border border-yellow-500/50 rounded-xl p-6 min-w-62.5 compact:min-w-0 compact:px-3 compact:py-1.5 shadow-lg backdrop-blur-md">
+          <div className="text-xs compact:text-[9px] text-yellow-400 font-bold tracking-widest compact:tracking-normal uppercase mb-1 compact:mb-0">ยอดเงินสะสม</div>
+          <div ref={scoreRef} className="text-5xl compact:text-2xl font-black text-white">฿{initialScore.toLocaleString()}</div>
         </div>
       </div>
     </>

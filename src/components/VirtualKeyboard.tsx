@@ -63,18 +63,18 @@ export default function VirtualKeyboard({
   const currentLayout = getCurrentLayout();
 
   return (
-    <div className="w-full max-w-5xl mx-auto p-4 bg-slate-900/60 rounded-2xl border border-slate-700 backdrop-blur-md shadow-2xl flex flex-col items-center">
+    <div className="w-full max-w-5xl mx-auto p-4 compact:p-2 bg-slate-900/60 rounded-2xl border border-slate-700 backdrop-blur-md shadow-2xl flex flex-col items-center">
       {/* ส่วนปุ่มกด */}
-      <div className="flex flex-col gap-2 w-full items-center">
+      <div className="flex flex-col gap-2 compact:gap-1 w-full items-center">
         {currentLayout.map((row, rowIndex) => (
-          <div key={rowIndex} className="flex justify-center gap-2">
+          <div key={rowIndex} className="flex justify-center gap-2 compact:gap-1 w-full">
             {row.map((key) => (
               <DwellButton
                 key={key}
                 onClick={() => handleKeyClick(key)}
                 dwellTimeMs={1200}
                 className={`${
-                  mode === "number" ? "w-20 h-16 text-2xl" : "w-14 h-14 text-xl"
+                  mode === "number" ? "w-20 h-16 compact:h-11 text-2xl compact:text-xl" : "flex-1 min-w-0 max-w-14 h-14 compact:h-11 text-xl compact:text-base"
                 } bg-slate-800 border-2 border-slate-600 font-bold text-white rounded-xl shadow-lg hover:border-cyan-400 transition-colors`}
                 activeColor="bg-cyan-500"
               >
@@ -86,13 +86,13 @@ export default function VirtualKeyboard({
       </div>
 
       {/* แถวปุ่มควบคุม */}
-      <div className="flex flex-wrap justify-center gap-2 mt-4">
+      <div className="flex flex-wrap justify-center gap-2 compact:gap-1 mt-4 compact:mt-2">
         {mode === "text" && (
           <>
             <DwellButton
               onClick={() => setShowSymbols(!showSymbols)}
               dwellTimeMs={1200}
-              className={`h-14 px-4 border-2 text-base font-bold text-white rounded-xl shadow-lg ${
+              className={`h-14 compact:h-11 px-4 compact:px-3 compact:text-xs border-2 text-base font-bold text-white rounded-xl shadow-lg ${
                 showSymbols
                   ? "bg-amber-600 border-amber-400"
                   : "bg-slate-700 border-slate-500"
@@ -106,7 +106,7 @@ export default function VirtualKeyboard({
                 <DwellButton
                   onClick={() => setIsShifted(!isShifted)}
                   dwellTimeMs={1200}
-                  className={`h-14 px-4 border-2 text-base font-bold text-white rounded-xl shadow-lg ${
+                  className={`h-14 compact:h-11 px-4 compact:px-3 compact:text-xs border-2 text-base font-bold text-white rounded-xl shadow-lg ${
                     isShifted
                       ? "bg-cyan-600 border-cyan-300"
                       : "bg-slate-700 border-slate-500"
@@ -118,7 +118,7 @@ export default function VirtualKeyboard({
                 <DwellButton
                   onClick={() => setIsCapsLock(!isCapsLock)}
                   dwellTimeMs={1200}
-                  className={`h-14 px-4 border-2 text-base font-bold text-white rounded-xl shadow-lg ${
+                  className={`h-14 compact:h-11 px-4 compact:px-3 compact:text-xs border-2 text-base font-bold text-white rounded-xl shadow-lg ${
                     isCapsLock
                       ? "bg-cyan-500 border-cyan-200"
                       : "bg-slate-700 border-slate-500"
@@ -132,7 +132,7 @@ export default function VirtualKeyboard({
             <DwellButton
               onClick={() => onKeyPress(" ")}
               dwellTimeMs={1200}
-              className="w-44 h-14 bg-slate-800 border-2 border-slate-600 text-base font-bold text-white rounded-xl shadow-lg"
+              className="w-44 compact:w-24 h-14 compact:h-11 compact:text-xs bg-slate-800 border-2 border-slate-600 text-base font-bold text-white rounded-xl shadow-lg"
             >
               SPACE
             </DwellButton>
@@ -143,7 +143,7 @@ export default function VirtualKeyboard({
         <DwellButton
           onClick={onBackspace}
           dwellTimeMs={1200}
-          className="h-14 px-6 bg-red-900/80 border-2 border-red-600 text-base font-bold text-white rounded-xl shadow-lg"
+          className="h-14 compact:h-11 px-6 compact:px-3 compact:text-xs bg-red-900/80 border-2 border-red-600 text-base font-bold text-white rounded-xl shadow-lg"
           activeColor="bg-red-500"
         >
           ⌫ DEL
@@ -152,7 +152,7 @@ export default function VirtualKeyboard({
         <DwellButton
           onClick={onEnter}
           dwellTimeMs={1500}
-          className="h-14 px-8 bg-green-900/80 border-2 border-green-600 text-base font-bold text-white rounded-xl shadow-lg"
+          className="h-14 compact:h-11 px-8 compact:px-3 compact:text-xs bg-green-900/80 border-2 border-green-600 text-base font-bold text-white rounded-xl shadow-lg"
           activeColor="bg-green-500"
         >
           ↵ ENTER

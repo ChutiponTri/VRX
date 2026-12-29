@@ -3,6 +3,7 @@
 import React, { useEffect, useRef } from "react";
 import { useSearchParams } from "next/navigation";
 import { poseState } from "../poseStore";
+import { scoreStore } from "@/components/scoreStore";
 
 interface GameProps {
   onGameOver: (score: number) => void;
@@ -269,6 +270,7 @@ export default function RPGFitQuest({ onGameOver }: GameProps) {
           if (item.type === 'coin') { state.coins++; if(coinsRef.current) coinsRef.current.innerText = state.coins.toString(); }
 
           state.score += (pts * (state.doubleScoreTime > 0 ? 2 : 1)) + (state.combo * 2);
+          scoreStore.current = state.score;
           if (scoreRef.current) scoreRef.current.innerText = state.score.toString().padStart(5, '0');
           state.collectibles.splice(i, 1);
         }
@@ -406,17 +408,17 @@ export default function RPGFitQuest({ onGameOver }: GameProps) {
       <canvas ref={canvasRef} className="absolute inset-0 z-20 pointer-events-none" style={{ imageRendering: "pixelated" }} />
 
       {/* Top HUD (Matches HTML Exactly) */}
-      <div className="absolute top-0 inset-x-0 bg-slate-900/95 border-b-2 border-slate-700/70 p-3 z-30 flex justify-between items-center gap-2 backdrop-blur-sm pointer-events-none">
+      <div className="absolute top-0 inset-x-0 max-lg:right-72 max-lg:border-0 max-lg:bg-transparent max-lg:backdrop-blur-none compact:top-(--hud-top) compact:right-32 compact:p-0 compact:pl-2 compact:border-0 compact:bg-transparent bg-slate-900/95 border-b-2 border-slate-700/70 p-3 z-30 flex max-lg:flex-col compact:flex-col justify-between items-center max-lg:items-start compact:items-start gap-2 compact:gap-1.5 backdrop-blur-sm compact:backdrop-blur-none pointer-events-none whitespace-nowrap">
         
-        <div className="flex items-center gap-4">
-          <div className="bg-slate-950 border border-slate-700 rounded-xl px-3 py-1 flex items-center gap-2">
+        <div data-hud="game" className="flex items-center gap-4 compact:gap-1.5">
+          <div className="bg-slate-950 border border-slate-700 rounded-xl px-3 compact:px-2 py-1 flex items-center gap-2 compact:gap-1.5">
             <span className="text-xl animate-pulse">⏰</span>
             <div>
               <div className="text-[9px] text-slate-400 uppercase tracking-widest font-extrabold leading-none">TIME LEFT</div>
               <div ref={timeRef} className="font-mono text-base text-white mt-0.5 font-bold">01:00</div>
             </div>
           </div>
-          <div className="bg-slate-950 border border-slate-700 rounded-xl px-3 py-1 flex items-center gap-2">
+          <div className="bg-slate-950 border border-slate-700 rounded-xl px-3 compact:px-2 py-1 flex items-center gap-2 compact:gap-1.5">
             <span className="text-xl">🏆</span>
             <div>
               <div className="text-[9px] text-slate-400 uppercase tracking-widest font-extrabold leading-none">SCORE</div>
@@ -430,23 +432,23 @@ export default function RPGFitQuest({ onGameOver }: GameProps) {
         </div>
 
         {/* Inventory */}
-        <div className="flex items-center gap-2 mr-72"> {/* Margin right to avoid PIP camera overlap */}
-          <div className="bg-slate-950/80 border border-slate-800 rounded-lg px-2 py-1 flex items-center gap-1.5"><span className="text-sm">🪙</span><span ref={coinsRef} className="text-xs font-bold text-slate-300">0</span></div>
-          <div className="bg-slate-950/80 border border-slate-800 rounded-lg px-2 py-1 flex items-center gap-1.5"><span className="text-sm">🍄</span><span ref={mushRef} className="text-xs font-bold text-slate-300">0</span></div>
-          <div className="bg-slate-950/80 border border-slate-800 rounded-lg px-2 py-1 flex items-center gap-1.5"><span className="text-sm">❤️</span><span ref={heartsRef} className="text-xs font-bold text-slate-300">0</span></div>
-          <div className="bg-slate-950/80 border border-slate-800 rounded-lg px-2 py-1 flex items-center gap-1.5"><span className="text-sm">⭐</span><span ref={starsRef} className="text-xs font-bold text-slate-300">0</span></div>
+        <div data-hud="items" className="flex items-center gap-2 compact:gap-1 lg:mr-72 compact:mr-0"> {/* Margin right to avoid PIP camera overlap */}
+          <div className="bg-slate-950/80 border border-slate-800 rounded-lg px-2 compact:px-1.5 py-1 flex items-center gap-1.5 compact:gap-1"><span className="text-sm">🪙</span><span ref={coinsRef} className="text-xs font-bold text-slate-300">0</span></div>
+          <div className="bg-slate-950/80 border border-slate-800 rounded-lg px-2 compact:px-1.5 py-1 flex items-center gap-1.5 compact:gap-1"><span className="text-sm">🍄</span><span ref={mushRef} className="text-xs font-bold text-slate-300">0</span></div>
+          <div className="bg-slate-950/80 border border-slate-800 rounded-lg px-2 compact:px-1.5 py-1 flex items-center gap-1.5 compact:gap-1"><span className="text-sm">❤️</span><span ref={heartsRef} className="text-xs font-bold text-slate-300">0</span></div>
+          <div className="bg-slate-950/80 border border-slate-800 rounded-lg px-2 compact:px-1.5 py-1 flex items-center gap-1.5 compact:gap-1"><span className="text-sm">⭐</span><span ref={starsRef} className="text-xs font-bold text-slate-300">0</span></div>
         </div>
       </div>
 
       {/* Controls Overlay Guide (Updated for 4-way direction) */}
-      <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-30 bg-slate-900/80 border border-slate-600 rounded-2xl p-4 backdrop-blur-md flex gap-6 shadow-2xl pointer-events-none">
-        <div className="flex flex-col items-center"><div className="text-2xl">🏃</div><div className="text-[10px] font-bold text-yellow-400 mt-1 uppercase">Knees Up</div><div className="text-xs text-white font-mono">Move UP</div></div>
+      <div data-hud="guide" className="absolute bottom-6 max-xl:bottom-16 compact:bottom-12 left-1/2 -translate-x-1/2 z-30 bg-slate-900/80 border border-slate-600 rounded-2xl p-4 compact:px-3 compact:py-1.5 backdrop-blur-md flex gap-6 compact:gap-3 whitespace-nowrap shadow-2xl pointer-events-none">
+        <div className="flex flex-col items-center"><div className="text-2xl compact:text-lg">🏃</div><div className="text-[10px] font-bold text-yellow-400 mt-1 uppercase compact:hidden">Knees Up</div><div className="text-xs compact:text-[10px] text-white font-mono"><span className="compact:hidden">Move </span>UP</div></div>
         <div className="w-px bg-slate-700"></div>
-        <div className="flex flex-col items-center"><div className="text-2xl">🏋️</div><div className="text-[10px] font-bold text-yellow-400 mt-1 uppercase">Squat Down</div><div className="text-xs text-white font-mono">Move DOWN</div></div>
+        <div className="flex flex-col items-center"><div className="text-2xl compact:text-lg">🏋️</div><div className="text-[10px] font-bold text-yellow-400 mt-1 uppercase compact:hidden">Squat Down</div><div className="text-xs compact:text-[10px] text-white font-mono"><span className="compact:hidden">Move </span>DOWN</div></div>
         <div className="w-px bg-slate-700"></div>
-        <div className="flex flex-col items-center"><div className="text-2xl">🦵</div><div className="text-[10px] font-bold text-yellow-400 mt-1 uppercase">Left Leg Raise</div><div className="text-xs text-white font-mono">Move LEFT</div></div>
+        <div className="flex flex-col items-center"><div className="text-2xl compact:text-lg">🦵</div><div className="text-[10px] font-bold text-yellow-400 mt-1 uppercase compact:hidden">Left Leg Raise</div><div className="text-xs compact:text-[10px] text-white font-mono"><span className="compact:hidden">Move </span>LEFT</div></div>
         <div className="w-px bg-slate-700"></div>
-        <div className="flex flex-col items-center"><div className="text-2xl">🦵</div><div className="text-[10px] font-bold text-yellow-400 mt-1 uppercase">Right Leg Raise</div><div className="text-xs text-white font-mono">Move RIGHT</div></div>
+        <div className="flex flex-col items-center"><div className="text-2xl compact:text-lg">🦵</div><div className="text-[10px] font-bold text-yellow-400 mt-1 uppercase compact:hidden">Right Leg Raise</div><div className="text-xs compact:text-[10px] text-white font-mono"><span className="compact:hidden">Move </span>RIGHT</div></div>
       </div>
     </>
   );

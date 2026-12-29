@@ -5,7 +5,7 @@ export default function RealtimeHRGraph({ data, targetMin, targetMax }: { data: 
   const [viewMode, setViewMode] = useState<"window" | "full">("window");
   
   // Dragging State
-  const [offset, setOffset] = useState({ x: 24, y: -24 }); // ตำแหน่งเริ่มต้นจากมุมซ้ายล่าง
+  const [offset, setOffset] = useState({ x: 0, y: 0 }); // ระยะที่ลากไปจากตำแหน่งเริ่มต้น
   const isDragging = useRef(false);
   const dragStart = useRef({ x: 0, y: 0 });
 
@@ -37,7 +37,8 @@ export default function RealtimeHRGraph({ data, targetMin, targetMax }: { data: 
 
   return (
     <div 
-      className="absolute bottom-0 left-0 w-[400px] h-[160px] bg-slate-900/85 backdrop-blur-md border border-cyan-500/40 rounded-xl p-3 flex flex-col shadow-[0_0_20px_rgba(34,211,238,0.15)] z-40 pointer-events-auto select-none"
+      data-hud="graph"
+      className="w-64 h-32 xl:fixed xl:left-6 xl:bottom-6 xl:w-[400px] xl:h-40 compact:hidden [@media(max-height:719px)_and_(max-width:1279px)]:hidden bg-slate-900/85 backdrop-blur-md border border-cyan-500/40 rounded-xl p-3 flex flex-col shadow-[0_0_20px_rgba(34,211,238,0.15)] z-40 pointer-events-auto select-none"
       style={{ transform: `translate(${offset.x}px, ${offset.y}px)` }}
     >
       {/* Draggable Header */}
@@ -49,8 +50,8 @@ export default function RealtimeHRGraph({ data, targetMin, targetMax }: { data: 
         onPointerCancel={handlePointerUp}
       >
         <div className="flex items-center gap-2 pointer-events-none">
-          <span className="text-xs text-slate-300 font-bold uppercase tracking-widest">HR Timeline</span>
-          <span className="text-[9px] text-slate-500">(Drag)</span>
+          <span className="text-xs text-slate-300 font-bold uppercase tracking-widest max-xl:text-[10px] max-xl:tracking-normal">HR Timeline</span>
+          <span className="text-[9px] text-slate-500 max-xl:hidden">(Drag)</span>
         </div>
         
         {/* View Mode Switches (ป้องกันการลากไปโดนปุ่ม) */}

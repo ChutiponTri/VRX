@@ -129,7 +129,7 @@ export default function RPGFitQuestTraining({ onGameOver }: GameProps) {
       ctx.rotate(runAngle);
 
       ctx.fillStyle = '#334155'; ctx.beginPath(); ctx.roundRect(-size*0.28, -size*0.35 + bobY, size*0.4, size*0.45, size*0.1); ctx.fill();
-      
+
       ctx.save(); ctx.translate(-size*0.12, size*0.2); if(animState!=='idle') ctx.rotate(legSwing);
       ctx.fillStyle = '#1e293b'; ctx.fillRect(-size*0.08, 0, size*0.16, size*0.2);
       ctx.fillStyle = '#ffe4e6'; ctx.fillRect(-size*0.04, size*0.08, size*0.08, size*0.03);
@@ -143,7 +143,7 @@ export default function RPGFitQuestTraining({ onGameOver }: GameProps) {
       ctx.restore();
 
       ctx.fillStyle = '#f59e0b'; ctx.beginPath(); ctx.roundRect(-size*0.25, -size*0.3 + bobY, size*0.5, size*0.5, size*0.15); ctx.fill();
-      
+
       ctx.save(); ctx.translate(-size*0.25, -size*0.2 + bobY); ctx.rotate(animState!=='idle' ? 0.5+Math.sin(time*0.02)*0.5 : 0.2);
       ctx.fillStyle = '#f59e0b'; ctx.beginPath(); ctx.roundRect(-size*0.07, 0, size*0.14, size*0.28, size*0.06); ctx.fill();
       ctx.fillStyle = '#fbcfe8'; ctx.beginPath(); ctx.arc(0, size*0.28, size*0.07, 0, Math.PI*2); ctx.fill(); ctx.restore();
@@ -174,10 +174,10 @@ export default function RPGFitQuestTraining({ onGameOver }: GameProps) {
       const hrMultiplier = hrStore.intensityMultiplier;
 
       // Scale animation time so bouncing and running look faster/slower
-      state.animTime += dt * hrMultiplier; 
-      
+      state.animTime += dt * hrMultiplier;
+
       // 1. Controls (Orthogonal D-Pad Logic)
-      let moveX = 0; 
+      let moveX = 0;
       let moveY = 0;
       const rpg = poseState.rpg;
 
@@ -188,7 +188,7 @@ export default function RPGFitQuestTraining({ onGameOver }: GameProps) {
 
       // Scale player speed using HR
       let actualSpeed = state.player.speed * hrMultiplier;
-      
+
       if (state.speedBoostTime > 0) { actualSpeed *= 1.7; state.speedBoostTime -= dt; }
       if (state.doubleScoreTime > 0) state.doubleScoreTime -= dt;
       if (state.comboTimer > 0) {
@@ -217,7 +217,7 @@ export default function RPGFitQuestTraining({ onGameOver }: GameProps) {
         state.player.vx = (moveX / len) * actualSpeed;
         state.player.vy = (moveY / len) * actualSpeed;
         state.player.animState = state.speedBoostTime > 0 ? 'run' : (actualSpeed < 2.8 ? 'walk' : 'jog');
-        
+
         // Character facing direction
         if (Math.abs(moveX) > Math.abs(moveY)) {
           state.player.direction = moveX < 0 ? 'left' : 'right';
@@ -255,10 +255,10 @@ export default function RPGFitQuestTraining({ onGameOver }: GameProps) {
 
           let pts = 10;
           if (item.type === 'mushroom') { pts = 20; state.speedBoostTime = 5000; state.mushrooms++; if(mushRef.current) mushRef.current.innerText = state.mushrooms.toString(); }
-          
+
           // TRAINING MODE CHANGE: Hearts no longer give time, they give massive points!
           if (item.type === 'heart') { pts = 50; state.hearts++; if(heartsRef.current) heartsRef.current.innerText = state.hearts.toString(); }
-          
+
           if (item.type === 'star') { pts = 30; state.doubleScoreTime = 5000; state.stars++; if(starsRef.current) starsRef.current.innerText = state.stars.toString(); }
           if (item.type === 'coin') { state.coins++; if(coinsRef.current) coinsRef.current.innerText = state.coins.toString(); }
 
@@ -301,12 +301,12 @@ export default function RPGFitQuestTraining({ onGameOver }: GameProps) {
       ctx.fillStyle = '#115e59'; ctx.beginPath(); ctx.roundRect(tp.x-12, tp.y-12, tp.width+24, tp.height+24, 28); ctx.fill();
       ctx.fillStyle = '#0f766e'; ctx.beginPath(); ctx.roundRect(tp.x, tp.y, tp.width, tp.height, 20); ctx.fill();
       ctx.fillStyle = 'rgba(20, 184, 166, 0.25)'; ctx.beginPath(); ctx.roundRect(tp.x+10, tp.y+10, tp.width-20, tp.height-20, 15); ctx.fill();
-      
+
       const bp = state.bottomRightPond;
       ctx.fillStyle = '#115e59'; ctx.beginPath(); ctx.roundRect(bp.x-12, bp.y-12, bp.width+24, bp.height+24, 32); ctx.fill();
       ctx.fillStyle = '#0f766e'; ctx.beginPath(); ctx.roundRect(bp.x, bp.y, bp.width, bp.height, 24); ctx.fill();
       ctx.fillStyle = 'rgba(6, 182, 212, 0.2)'; ctx.beginPath(); ctx.roundRect(bp.x+15, bp.y+15, bp.width-30, bp.height-30, 20); ctx.fill();
-      
+
       // Bridge
       ctx.fillStyle = '#78350f'; ctx.fillRect(bp.bridgeX - bp.bridgeW/2, bp.bridgeY, bp.bridgeW, bp.bridgeH);
       ctx.fillStyle = '#a16207';
@@ -392,8 +392,8 @@ export default function RPGFitQuestTraining({ onGameOver }: GameProps) {
     return () => {
       isRunning = false;
       cancelAnimationFrame(rafId);
-      
-      // When the component unmounts (Timer hits 0 and orchestrator shifts to "REST"), 
+
+      // When the component unmounts (Timer hits 0 and orchestrator shifts to "REST"),
       // we save the score accumulated in that round.
       onGameOver(state.score);
     };
@@ -404,10 +404,10 @@ export default function RPGFitQuestTraining({ onGameOver }: GameProps) {
       <canvas ref={canvasRef} className="absolute inset-0 z-20 pointer-events-none" style={{ imageRendering: "pixelated" }} />
 
       {/* Top HUD */}
-      <div className="absolute top-0 inset-x-0 bg-slate-900/95 border-b-2 border-slate-700/70 p-3 z-30 flex justify-between items-center gap-2 backdrop-blur-sm pointer-events-none">
-        
-        <div className="flex items-center gap-4">
-          <div className="bg-slate-950 border border-slate-700 rounded-xl px-3 py-1 flex items-center gap-2">
+      <div className="absolute top-0 inset-x-0 max-lg:right-72 max-lg:border-0 max-lg:bg-transparent max-lg:backdrop-blur-none compact:top-(--hud-top) compact:right-32 compact:p-0 compact:pl-2 compact:border-0 compact:bg-transparent bg-slate-900/95 border-b-2 border-slate-700/70 p-3 z-30 flex max-lg:flex-col compact:flex-col justify-between items-center max-lg:items-start compact:items-start gap-2 compact:gap-1.5 backdrop-blur-sm compact:backdrop-blur-none pointer-events-none whitespace-nowrap">
+
+        <div data-hud="game" className="flex items-center gap-4 compact:gap-1.5">
+          <div className="bg-slate-950 border border-slate-700 rounded-xl px-3 compact:px-2 py-1 flex items-center gap-2 compact:gap-1.5">
             <span className="text-xl">🏆</span>
             <div>
               <div className="text-[9px] text-slate-400 uppercase tracking-widest font-extrabold leading-none">SCORE</div>
@@ -421,23 +421,23 @@ export default function RPGFitQuestTraining({ onGameOver }: GameProps) {
         </div>
 
         {/* Inventory - mr-72 ensures it doesn't overlap with the Orchestrator HUD */}
-        <div className="flex items-center gap-2 mr-72"> 
-          <div className="bg-slate-950/80 border border-slate-800 rounded-lg px-2 py-1 flex items-center gap-1.5"><span className="text-sm">🪙</span><span ref={coinsRef} className="text-xs font-bold text-slate-300">0</span></div>
-          <div className="bg-slate-950/80 border border-slate-800 rounded-lg px-2 py-1 flex items-center gap-1.5"><span className="text-sm">🍄</span><span ref={mushRef} className="text-xs font-bold text-slate-300">0</span></div>
-          <div className="bg-slate-950/80 border border-slate-800 rounded-lg px-2 py-1 flex items-center gap-1.5"><span className="text-sm">❤️</span><span ref={heartsRef} className="text-xs font-bold text-slate-300">0</span></div>
-          <div className="bg-slate-950/80 border border-slate-800 rounded-lg px-2 py-1 flex items-center gap-1.5"><span className="text-sm">⭐</span><span ref={starsRef} className="text-xs font-bold text-slate-300">0</span></div>
+        <div data-hud="items" className="flex items-center gap-2 compact:gap-1 lg:mr-72 compact:mr-0">
+          <div className="bg-slate-950/80 border border-slate-800 rounded-lg px-2 compact:px-1.5 py-1 flex items-center gap-1.5 compact:gap-1"><span className="text-sm">🪙</span><span ref={coinsRef} className="text-xs font-bold text-slate-300">0</span></div>
+          <div className="bg-slate-950/80 border border-slate-800 rounded-lg px-2 compact:px-1.5 py-1 flex items-center gap-1.5 compact:gap-1"><span className="text-sm">🍄</span><span ref={mushRef} className="text-xs font-bold text-slate-300">0</span></div>
+          <div className="bg-slate-950/80 border border-slate-800 rounded-lg px-2 compact:px-1.5 py-1 flex items-center gap-1.5 compact:gap-1"><span className="text-sm">❤️</span><span ref={heartsRef} className="text-xs font-bold text-slate-300">0</span></div>
+          <div className="bg-slate-950/80 border border-slate-800 rounded-lg px-2 compact:px-1.5 py-1 flex items-center gap-1.5 compact:gap-1"><span className="text-sm">⭐</span><span ref={starsRef} className="text-xs font-bold text-slate-300">0</span></div>
         </div>
       </div>
 
       {/* Controls Overlay Guide */}
-      <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-30 bg-slate-900/80 border border-slate-600 rounded-2xl p-4 backdrop-blur-md flex gap-6 shadow-2xl pointer-events-none">
-        <div className="flex flex-col items-center"><div className="text-2xl">🏃</div><div className="text-[10px] font-bold text-yellow-400 mt-1 uppercase">Knees Up</div><div className="text-xs text-white font-mono">Move UP</div></div>
+      <div data-hud="guide" className="absolute bottom-6 max-xl:bottom-16 compact:bottom-12 left-1/2 -translate-x-1/2 z-30 bg-slate-900/80 border border-slate-600 rounded-2xl p-4 compact:px-3 compact:py-1.5 backdrop-blur-md flex gap-6 compact:gap-3 whitespace-nowrap shadow-2xl pointer-events-none">
+        <div className="flex flex-col items-center"><div className="text-2xl compact:text-lg">🏃</div><div className="text-[10px] font-bold text-yellow-400 mt-1 uppercase compact:hidden">Knees Up</div><div className="text-xs compact:text-[10px] text-white font-mono"><span className="compact:hidden">Move </span>UP</div></div>
         <div className="w-px bg-slate-700"></div>
-        <div className="flex flex-col items-center"><div className="text-2xl">🏋️</div><div className="text-[10px] font-bold text-yellow-400 mt-1 uppercase">Squat Down</div><div className="text-xs text-white font-mono">Move DOWN</div></div>
+        <div className="flex flex-col items-center"><div className="text-2xl compact:text-lg">🏋️</div><div className="text-[10px] font-bold text-yellow-400 mt-1 uppercase compact:hidden">Squat Down</div><div className="text-xs compact:text-[10px] text-white font-mono"><span className="compact:hidden">Move </span>DOWN</div></div>
         <div className="w-px bg-slate-700"></div>
-        <div className="flex flex-col items-center"><div className="text-2xl">🦵</div><div className="text-[10px] font-bold text-yellow-400 mt-1 uppercase">Left Leg Raise</div><div className="text-xs text-white font-mono">Move LEFT</div></div>
+        <div className="flex flex-col items-center"><div className="text-2xl compact:text-lg">🦵</div><div className="text-[10px] font-bold text-yellow-400 mt-1 uppercase compact:hidden">Left Leg Raise</div><div className="text-xs compact:text-[10px] text-white font-mono"><span className="compact:hidden">Move </span>LEFT</div></div>
         <div className="w-px bg-slate-700"></div>
-        <div className="flex flex-col items-center"><div className="text-2xl">🦵</div><div className="text-[10px] font-bold text-yellow-400 mt-1 uppercase">Right Leg Raise</div><div className="text-xs text-white font-mono">Move RIGHT</div></div>
+        <div className="flex flex-col items-center"><div className="text-2xl compact:text-lg">🦵</div><div className="text-[10px] font-bold text-yellow-400 mt-1 uppercase compact:hidden">Right Leg Raise</div><div className="text-xs compact:text-[10px] text-white font-mono"><span className="compact:hidden">Move </span>RIGHT</div></div>
       </div>
     </>
   );

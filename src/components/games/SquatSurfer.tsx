@@ -1,6 +1,7 @@
 "use client";
 
 import { poseState } from "@/components/poseStore";
+import { scoreStore } from "@/components/scoreStore";
 import React, { useEffect, useRef } from "react";
 import * as THREE from "three";
 
@@ -427,6 +428,7 @@ export default function SquatSurfer({ onGameOver }: GameProps) {
           scene.remove(coin.mesh);
           coins.splice(i, 1);
           state.score += 1;
+          scoreStore.current = state.score;
           playSynthSound("coin");
           if (scoreRef.current) scoreRef.current.innerText = state.score.toString();
         }
@@ -464,30 +466,30 @@ export default function SquatSurfer({ onGameOver }: GameProps) {
     <>
       <div ref={containerRef} className="absolute inset-0 z-10 pointer-events-none" />
       
-      <div className="absolute top-6 w-full z-30 flex justify-center pointer-events-none px-4">
-        <div className="bg-white/70 backdrop-blur-xl border border-white/50 rounded-[2rem] px-8 py-4 flex gap-8 items-center shadow-[0_8px_32px_rgba(0,0,0,0.1)]">
+      <div className="absolute top-6 compact:top-(--hud-top) w-full z-30 flex justify-center max-lg:justify-start compact:justify-start pointer-events-none px-4 compact:px-2">
+        <div data-hud="game" className="bg-white/70 backdrop-blur-xl border border-white/50 rounded-[2rem] compact:rounded-xl px-8 max-lg:px-5 compact:px-3 py-4 compact:py-1.5 flex gap-8 max-lg:gap-3 compact:gap-2 items-center shadow-[0_8px_32px_rgba(0,0,0,0.1)]">
           <div className="flex items-center gap-4">
-            <div className="w-14 h-14 rounded-full bg-gradient-to-br from-amber-300 to-orange-500 flex items-center justify-center text-white shadow-lg shadow-orange-500/30">
+            <div className="compact:hidden w-14 h-14 rounded-full bg-gradient-to-br from-amber-300 to-orange-500 flex items-center justify-center text-white shadow-lg shadow-orange-500/30">
                <span className="text-2xl font-bold">💎</span>
             </div>
             <div className="flex flex-col">
-              <span className="text-[11px] text-slate-500 font-bold tracking-widest uppercase">SCORE</span>
-              <span ref={scoreRef} className="text-3xl font-black text-slate-800 font-mono tracking-tight leading-none">0</span>
+              <span className="text-[11px] compact:text-[9px] text-slate-500 font-bold tracking-widest compact:tracking-normal uppercase">SCORE</span>
+              <span ref={scoreRef} className="text-3xl compact:text-lg font-black text-slate-800 font-mono tracking-tight leading-none">0</span>
             </div>
           </div>
           
-          <div className="w-px h-12 bg-slate-300/60 rounded-full"></div>
+          <div className="w-px h-12 compact:h-7 bg-slate-300/60 rounded-full"></div>
           
           <div className="flex flex-col items-center px-2">
-            <span className="text-[11px] text-slate-500 font-bold tracking-widest uppercase">SPEED</span>
-            <span ref={speedRef} className="text-xl font-bold text-sky-500 font-mono">1.0x</span>
+            <span className="text-[11px] compact:text-[9px] text-slate-500 font-bold tracking-widest compact:tracking-normal uppercase">SPEED</span>
+            <span ref={speedRef} className="text-xl compact:text-base font-bold text-sky-500 font-mono">1.0x</span>
           </div>
 
-          <div className="w-px h-12 bg-slate-300/60 rounded-full"></div>
+          <div className="w-px h-12 compact:h-7 bg-slate-300/60 rounded-full"></div>
 
           <div className="flex flex-col items-center px-2">
-            <span className="text-[11px] text-slate-500 font-bold tracking-widest uppercase">DISTANCE</span>
-            <span ref={distanceRef} className="text-xl font-bold text-emerald-500 font-mono">0m</span>
+            <span className="text-[11px] compact:text-[9px] text-slate-500 font-bold tracking-widest compact:tracking-normal uppercase">DISTANCE</span>
+            <span ref={distanceRef} className="text-xl compact:text-base font-bold text-emerald-500 font-mono">0m</span>
           </div>
         </div>
       </div>

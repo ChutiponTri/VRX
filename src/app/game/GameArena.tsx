@@ -13,6 +13,7 @@ import MediaPipeEngine from "../../components/engines/MediaPipeEngine"; // Hand 
 import TouchlessCursor from "../../components/TouchlessCursor";
 import DwellButton from "../../components/DwellButton";
 import GiveUpManager from "@/components/GiveUpManager";
+import { scoreStore } from "@/components/scoreStore";
 
 // Loaded on demand: each session only needs one game and its engine
 const SquatSurfer = dynamic(() => import("@/components/games/SquatSurfer"), { ssr: false });
@@ -49,6 +50,7 @@ export default function GameArena({ searchParams }: {
   const [phase, setPhase] = useState<GamePhase>("PLAYING");
   const [finalScore, setFinalScore] = useState(0);
   const [postGameHR, setPostGameHR] = useState(0);
+  const [skippedSave, setSkippedSave] = useState(false);
   const [thrTarget, setThrTarget] = useState("Calculating...");
 
   const bgVideoRef = useRef<HTMLVideoElement>(null);
@@ -59,6 +61,7 @@ export default function GameArena({ searchParams }: {
   // รีเซ็ตสถานะ Engine เมื่อเริ่มเล่นใหม่
   useEffect(() => {
     if (phase === "PLAYING") {
+      scoreStore.current = 0;
       setIsEngineReady(false);
     }
   }, [phase]);
@@ -97,10 +100,24 @@ export default function GameArena({ searchParams }: {
   }, [activeUser, diff, currentRHR]);
 
   // Handlers
-  const handleGameOver = (score: number) => {
+  // Stable references: the games and GiveUpManager restart whenever these change
+  const handleGameOver = React.useCallback((score: number) => {
     setFinalScore(score);
+    setSkippedSave(false);
     setPhase("POST_GAME_SCAN");
-  };
+  }, []);
+
+  const handleGiveUp = React.useCallback(() => {
+    if (scoreStore.current > 0) {
+      handleGameOver(scoreStore.current);
+      return;
+    }
+    // Nothing scored: no record to save, so no post-game scan either
+    setFinalScore(0);
+    setPostGameHR(0);
+    setSkippedSave(true);
+    setPhase("RESULTS");
+  }, [handleGameOver]);
 
   const handlePostGameScan = async (bpm: number) => {
     setPostGameHR(bpm);
@@ -123,7 +140,7 @@ export default function GameArena({ searchParams }: {
   if (!activeUser?.user) return <div className="min-h-screen bg-slate-950 flex items-center justify-center text-white">Loading...</div>;
 
   return (
-    <div className="relative w-full h-full min-h-screen bg-slate-950 overflow-hidden font-sans select-none">
+    <div className="arena relative w-full h-dvh bg-slate-950 overflow-hidden font-sans select-none compact:[--hud-top:0.5rem]">
 
       {/* --- PLAYING PHASE --- */}
       {phase === "PLAYING" && (
@@ -153,24 +170,24 @@ export default function GameArena({ searchParams }: {
               {(gameName === "Squat Game" || gameName === "Rich Or Mess") && <RichOrMess onGameOver={handleGameOver} />}
               {gameName === "FitQuest" && <FitQuest onGameOver={handleGameOver} />}
               {(gameName === "Walking Game" || gameName === "RPG Fit Quest") && <RPGFitQuest onGameOver={handleGameOver} />}
-              <GiveUpManager videoRef={bgVideoRef} onGiveUp={() => handleGameOver(finalScore)} />
+              <GiveUpManager videoRef={bgVideoRef} onGiveUp={handleGiveUp} />
             </>
           )}
 
           {/* HUD & PIP CAMERA */}
-          <div className="absolute top-4 right-4 z-40 flex flex-col items-end gap-4 pointer-events-none">
+          <div className="absolute top-4 right-4 compact:top-2 compact:right-2 z-40 flex flex-col items-end gap-4 compact:gap-2 pointer-events-none">
 
             {/* PIP Webcam (Only for 3D Games like Squat Surfer) */}
             {!isFullScreenCamera && (
-              <div className="relative w-64 aspect-video bg-slate-900 border-2 border-purple-500 rounded-2xl overflow-hidden shadow-[0_0_15px_rgba(139,92,246,0.6)]">
+              <div data-hud="camera" className="relative w-64 compact:w-28 aspect-video bg-slate-900 border-2 border-purple-500 rounded-2xl overflow-hidden shadow-[0_0_15px_rgba(139,92,246,0.6)]">
                 <video ref={bgVideoRef} className="absolute inset-0 w-full h-full object-cover scale-x-[-1]" autoPlay playsInline muted />
                 <canvas ref={poseCanvasRef} className="absolute inset-0 w-full h-full object-cover scale-x-[-1] z-10" />
               </div>
             )}
 
-            <div className="bg-slate-900/80 border border-purple-500/30 rounded-xl p-3 text-right backdrop-blur-md">
-              <p className="text-xs text-slate-400 font-bold tracking-widest uppercase">Target Heart Rate</p>
-              <p className="text-xl font-bold text-cyan-400">{thrTarget}</p>
+            <div data-hud="target" className="bg-slate-900/80 border border-purple-500/30 rounded-xl p-3 compact:px-2 compact:py-1 text-right backdrop-blur-md whitespace-nowrap">
+              <p className="text-xs compact:text-[9px] compact:tracking-normal text-slate-400 font-bold tracking-widest uppercase">Target Heart Rate</p>
+              <p className="text-xl compact:text-sm font-bold text-cyan-400">{thrTarget}</p>
             </div>
           </div>
 
@@ -185,13 +202,13 @@ export default function GameArena({ searchParams }: {
 
       {/* --- POST-GAME SCAN PHASE --- */}
       {phase === "POST_GAME_SCAN" && (
-        <div className="absolute inset-0 bg-slate-950/95 flex flex-col items-center justify-center z-50 text-white p-8 backdrop-blur-lg">
-          <h1 className="text-5xl font-extrabold text-rose-500 mb-4 uppercase">CRASHED!</h1>
-          <h2 className="text-3xl mb-12">Final Score: {finalScore}</h2>
+        <div className="absolute inset-0 bg-slate-950/95 flex flex-col items-center overflow-y-auto z-50 text-white p-8 compact:p-4 backdrop-blur-lg">
+          <h1 className="mt-auto text-5xl compact:text-3xl font-extrabold text-rose-500 mb-4 compact:mb-1 uppercase">CRASHED!</h1>
+          <h2 className="text-3xl compact:text-xl mb-12 compact:mb-4">Final Score: {finalScore}</h2>
 
-          <div className="w-full max-w-xl bg-slate-900 p-8 rounded-3xl border border-slate-700 mb-8 shadow-2xl">
+          <div className="w-full max-w-xl bg-slate-900 p-8 compact:p-4 rounded-3xl border border-slate-700 mb-auto shadow-2xl">
             <h3 className="text-2xl text-yellow-400 mb-4 text-center">POST-GAME VITALS</h3>
-            <p className="text-slate-400 text-center mb-8">Saving workout data... Please stay still for final Heart Rate scan.</p>
+            <p className="text-slate-400 text-center mb-8 compact:mb-4 compact:text-sm">Saving workout data... Please stay still for final Heart Rate scan.</p>
             <HeartRateScanner onComplete={handlePostGameScan} />
             <button onClick={() => handlePostGameScan(140)} className="w-full mt-6 text-slate-500 underline text-sm">Skip & Save (Test Mode)</button>
           </div>
@@ -204,49 +221,51 @@ export default function GameArena({ searchParams }: {
           <MediaPipeEngine />
           <TouchlessCursor />
 
-          <div className="absolute inset-0 bg-slate-950/95 flex flex-col items-center justify-center z-30 text-white p-8">
-            <h2 className="text-5xl font-extrabold text-transparent bg-linear-to-r from-purple-400 to-cyan-400 bg-clip-text uppercase mb-2">Workout Complete</h2>
+          <div className="absolute inset-0 bg-slate-950/95 flex flex-col items-center overflow-y-auto z-30 text-white p-8 compact:p-4 text-center">
+            <h2 className="mt-auto text-5xl compact:text-3xl font-extrabold text-transparent bg-linear-to-r from-purple-400 to-cyan-400 bg-clip-text uppercase mb-2">Workout Complete</h2>
 
-            <div className="flex gap-12 mt-8 mb-12 text-center">
+            {skippedSave && <p className="text-slate-400 mt-2">ยังไม่มีคะแนน จึงไม่ได้บันทึกผลรอบนี้</p>}
+
+            <div className="flex gap-12 mt-8 mb-12 compact:my-5 text-center">
               <div>
                 <p className="text-slate-400 text-sm tracking-widest uppercase">Final Score</p>
-                <p className="text-5xl font-bold text-yellow-400">{finalScore}</p>
+                <p className="text-5xl compact:text-4xl font-bold text-yellow-400">{finalScore}</p>
               </div>
               <div>
                 <p className="text-slate-400 text-sm tracking-widest uppercase">Final HR</p>
-                <p className="text-5xl font-bold text-rose-400">{postGameHR} <span className="text-xl">BPM</span></p>
+                <p className="text-5xl compact:text-4xl font-bold text-rose-400">{postGameHR || "--"} <span className="text-xl">BPM</span></p>
               </div>
             </div>
 
-            <div className="flex gap-8 mt-4">
+            <div className="flex max-sm:flex-col gap-8 compact:gap-4 mt-4 compact:mt-0">
               <DwellButton
                 onClick={() => setPhase("RESTART_SCAN")}
-                className="w-72 h-32 bg-slate-800 border-2 border-green-600 hover:border-green-400 flex flex-col justify-center items-center shadow-lg"
+                className="w-72 h-32 compact:w-48 compact:h-20 bg-slate-800 border-2 border-green-600 hover:border-green-400 flex flex-col justify-center items-center shadow-lg"
                 activeColor="bg-green-500"
               >
-                <h3 className="text-3xl font-bold text-green-400">PLAY AGAIN</h3>
+                <h3 className="text-3xl compact:text-xl font-bold text-green-400">PLAY AGAIN</h3>
               </DwellButton>
 
               <DwellButton
                 onClick={() => router.push("/")}
-                className="w-72 h-32 bg-slate-800 border-2 border-slate-600 hover:border-slate-400 flex flex-col justify-center items-center shadow-lg"
+                className="w-72 h-32 compact:w-48 compact:h-20 bg-slate-800 border-2 border-slate-600 hover:border-slate-400 flex flex-col justify-center items-center shadow-lg"
                 activeColor="bg-slate-500"
               >
-                <h3 className="text-3xl font-bold text-slate-400">MAIN MENU</h3>
+                <h3 className="text-3xl compact:text-xl font-bold text-slate-400">MAIN MENU</h3>
               </DwellButton>
             </div>
 
-            <p className="mt-8 text-slate-500 text-sm">Hover over a button with your hand to select.</p>
+            <p className="mt-8 compact:mt-4 mb-auto text-slate-500 text-sm">Hover over a button with your hand to select.</p>
           </div>
         </>
       )}
 
       {/* --- PRE-GAME RESTART SCAN --- */}
       {phase === "RESTART_SCAN" && (
-        <div className="absolute inset-0 bg-slate-950/95 flex flex-col items-center justify-center z-50 text-white p-8">
-          <div className="w-full max-w-xl bg-slate-900 p-8 rounded-3xl border border-slate-700 shadow-2xl">
+        <div className="absolute inset-0 bg-slate-950/95 flex overflow-y-auto z-50 text-white p-8 compact:p-4">
+          <div className="m-auto w-full max-w-xl bg-slate-900 p-8 compact:p-4 rounded-3xl border border-slate-700 shadow-2xl">
             <h3 className="text-2xl text-cyan-400 mb-4 text-center">NEW SESSION DETECTED</h3>
-            <p className="text-slate-400 text-center mb-8">Capturing new baseline Resting Heart Rate for the next round...</p>
+            <p className="text-slate-400 text-center mb-8 compact:mb-4 compact:text-sm">Capturing new baseline Resting Heart Rate for the next round...</p>
             <HeartRateScanner onComplete={handleRestartScan} />
             <button onClick={() => handleRestartScan(75)} className="w-full mt-6 text-slate-500 underline text-sm">Skip & Start (Test Mode)</button>
           </div>

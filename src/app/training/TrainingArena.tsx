@@ -8,7 +8,9 @@ import { api } from "../../../convex/_generated/api";
 import { Id } from "../../../convex/_generated/dataModel";
 
 import { hrStore } from "@/components/hrStore";
+import { performanceStore } from "@/components/performanceStore";
 import { resetCircuit } from "@/lib/fitQuest";
+import { ADAPT_INTERVAL_MS, DANGER_RATIO, isChallenge, nextIntensity } from "@/lib/intensity";
 import TouchlessCursor from "@/components/TouchlessCursor";
 import DwellButton from "@/components/DwellButton";
 
@@ -16,6 +18,7 @@ import MediaPipeEngine from "@/components/engines/MediaPipeEngine";
 
 import RealtimeHRGraph from "@/components/RealtimeHRGraph";
 import GiveUpManager from "@/components/GiveUpManager";
+import HeartRateWarning from "@/components/HeartRateWarning";
 
 // Loaded on demand: each session only needs one game and its engine
 const SquatSurferPoseEngine = dynamic(() => import("@/components/engines/SquatSurferPoseEngine"), { ssr: false });
@@ -99,6 +102,7 @@ export default function TrainingArena({ searchParams }: {
   // Start FitQuest from its first exercise; clean up Bluetooth on unmount
   useEffect(() => {
     resetCircuit();
+    performanceStore.reset();
     return () => {
       hrStore.disconnect();
     };
@@ -167,24 +171,6 @@ export default function TrainingArena({ searchParams }: {
     return () => clearInterval(interval);
   }, [phase]);
 
-  // 4. DYNAMIC HR OPTIMIZATION ENGINE
-  useEffect(() => {
-    if (phase !== "PLAYING" || targetMin === 0) return;
-
-    const optimizeInterval = setInterval(() => {
-      const hr = hrStore.currentHR;
-      if (hr === 0) return;
-
-      if (hr < targetMin) {
-        hrStore.intensityMultiplier = Math.min(2.5, hrStore.intensityMultiplier + 0.15);
-      } else if (hr > targetMax) {
-        hrStore.intensityMultiplier = Math.max(0.5, hrStore.intensityMultiplier - 0.15);
-      }
-    }, 5000);
-
-    return () => clearInterval(optimizeInterval);
-  }, [phase, targetMin, targetMax]);
-
   // 1. Wrap handleGameOver in useCallback so its reference never changes
   const handleGameOver = React.useCallback((roundScore: number) => {
     totalScoreRef.current += roundScore;
@@ -200,6 +186,7 @@ export default function TrainingArena({ searchParams }: {
   useEffect(() => {
     if (phase !== "RESULTS" || hasSavedRef.current) return;
     hasSavedRef.current = true;
+    if (gaveUpRef.current && totalScoreRef.current === 0) return; // nothing worth recording
     saveTraining({
       userId,
       gameName,
@@ -302,7 +289,7 @@ export default function TrainingArena({ searchParams }: {
       return { color: "text-slate-500", bg: "bg-slate-800/50", border: "border-slate-700", label: "--" };
     }
 
-    const dangerHigh = max * 1.15; // ~15% over target = danger territory
+    const dangerHigh = max * DANGER_RATIO; // ~15% over target = danger territory
 
     if (hr < min * 0.85) {
       // Well below target — too easy, needs to push harder
@@ -320,10 +307,10 @@ export default function TrainingArena({ searchParams }: {
     return { color: "text-red-500", bg: "bg-red-950/50", border: "border-red-600", label: "DANGER" };
   }
 
-  // 3. Update the existing DYNAMIC HR OPTIMIZATION ENGINE useEffect
-  // We will simply push the current HR to the array every 5 seconds.
+  // DYNAMIC HR OPTIMIZATION ENGINE (the only place that changes the intensity)
+  const profile = activeUser?.user?.profile;
   useEffect(() => {
-    if (phase !== "PLAYING" || targetMin === 0) return;
+    if (phase !== "PLAYING" || targetMin === 0 || !profile) return;
 
     const optimizeInterval = setInterval(() => {
       const hr = hrStore.currentHR;
@@ -331,17 +318,18 @@ export default function TrainingArena({ searchParams }: {
       // Save to our local timeline array (1 data point every 5 seconds)
       hrTimelineRef.current.push(hr);
 
-      if (hr === 0) return;
-
-      if (hr < targetMin) {
-        hrStore.intensityMultiplier = Math.min(2.5, hrStore.intensityMultiplier + 0.15);
-      } else if (hr > targetMax) {
-        hrStore.intensityMultiplier = Math.max(0.5, hrStore.intensityMultiplier - 0.15);
-      }
-    }, 5000);
+      // The player can't be working yet while the camera is still loading
+      if (!isEngineReady) return;
+      const next = nextIntensity(
+        { multiplier: hrStore.intensityMultiplier, belowZoneTicks: hrStore.belowZoneTicks },
+        hr, { min: targetMin, max: targetMax }, profile, performanceStore.takeSuccessRate(),
+      );
+      hrStore.intensityMultiplier = next.multiplier;
+      hrStore.belowZoneTicks = next.belowZoneTicks;
+    }, ADAPT_INTERVAL_MS);
 
     return () => clearInterval(optimizeInterval);
-  }, [phase, targetMin, targetMax]);
+  }, [phase, targetMin, targetMax, profile, isEngineReady]);
 
 
   // -------------------------------------------------------------
@@ -378,10 +366,13 @@ export default function TrainingArena({ searchParams }: {
     }
   }, [timeLeft, phase, round, targetRounds, roundDuration]);
 
+  const zone = getHRZoneStyle(displayHR, targetMin, targetMax);
+  const clock = `${String(Math.floor(timeLeft / 60)).padStart(2, "0")}:${String(timeLeft % 60).padStart(2, "0")}`;
+
   if (!activeUser?.user) return <div className="min-h-screen bg-slate-950 flex items-center justify-center text-white">Loading...</div>;
 
   return (
-    <div className="relative w-full h-full min-h-screen bg-slate-950 overflow-hidden font-sans select-none text-white">
+    <div className="arena relative w-full h-dvh bg-slate-950 overflow-hidden font-sans select-none text-white compact:[--hud-top:3.75rem]">
 
       {/* Global Touchless Cursor - Active on all screens */}
       {(phase === "AWAITING_CONNECTION" || phase === "RESULTS") && (
@@ -394,17 +385,17 @@ export default function TrainingArena({ searchParams }: {
 
       {/* PHASE 1: HARDWARE CONNECTION */}
       {phase === "AWAITING_CONNECTION" && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center z-0">
-          <div className="w-full max-w-xl text-center bg-slate-900 border-2 border-cyan-500 rounded-2xl p-10 shadow-[0_0_40px_rgba(34,211,238,0.3)]">
-            <h1 className="text-4xl font-extrabold text-cyan-400 mb-6 uppercase">Pro Training Mode</h1>
-            <p className="text-slate-300 text-lg mb-8">
+        <div className="absolute inset-0 flex p-4 overflow-y-auto z-0">
+          <div className="m-auto w-full max-w-xl text-center bg-slate-900 border-2 border-cyan-500 rounded-2xl p-10 compact:p-5 shadow-[0_0_40px_rgba(34,211,238,0.3)]">
+            <h1 className="text-4xl compact:text-2xl font-extrabold text-cyan-400 mb-6 compact:mb-3 uppercase">Pro Training Mode</h1>
+            <p className="text-slate-300 text-lg compact:text-sm mb-8 compact:mb-4">
               Browser security requires a physical hardware click to authorize Bluetooth devices.
               Please click the button below with your mouse or trackpad.
             </p>
 
             <button
               onClick={handlePhysicalConnect}
-              className="px-10 py-5 bg-cyan-600 hover:bg-cyan-500 active:scale-95 transition-all rounded-xl font-black text-2xl tracking-widest shadow-lg text-white mb-6"
+              className="px-10 py-5 compact:px-6 compact:py-3 compact:text-lg bg-cyan-600 hover:bg-cyan-500 active:scale-95 transition-all rounded-xl font-black text-2xl tracking-widest shadow-lg text-white mb-6 compact:mb-3"
             >
               CONNECT POLAR SENSE
             </button>
@@ -413,17 +404,17 @@ export default function TrainingArena({ searchParams }: {
               <p className="text-red-400 mb-6 font-bold">{connectionError}</p>
             )}
 
-            <div className="flex gap-4 justify-center mt-8">
+            <div className="flex gap-4 justify-center mt-8 compact:mt-3">
               <DwellButton
                 onClick={skipConnection}
-                className="w-48 h-16 bg-slate-800 border border-slate-600 text-slate-300 font-bold hover:border-yellow-500"
+                className="w-48 h-16 compact:h-12 compact:text-sm bg-slate-800 border border-slate-600 text-slate-300 font-bold hover:border-yellow-500"
                 activeColor="bg-yellow-500"
               >
                 SKIP (TEST MODE)
               </DwellButton>
               <DwellButton
                 onClick={() => router.push("/")}
-                className="w-48 h-16 bg-slate-800 border border-slate-600 text-slate-300 font-bold hover:border-red-500"
+                className="w-48 h-16 compact:h-12 compact:text-sm bg-slate-800 border border-slate-600 text-slate-300 font-bold hover:border-red-500"
                 activeColor="bg-red-500"
               >
                 CANCEL & RETURN
@@ -436,18 +427,18 @@ export default function TrainingArena({ searchParams }: {
       {/* PHASE 1.5: CALIBRATION */}
       {phase === "CALIBRATING" && (
         <div className="absolute inset-0 flex flex-col items-center justify-center bg-slate-950 z-50">
-          <div className="text-6xl mb-4 animate-bounce">⏱️</div>
-          <h2 className="text-4xl font-black text-cyan-400 uppercase tracking-widest mb-6">Calibrating RHR</h2>
-          <p className="text-slate-300 text-lg mb-8 text-center max-w-md">
+          <div className="text-6xl compact:text-4xl mb-4 compact:mb-1 animate-bounce">⏱️</div>
+          <h2 className="text-4xl compact:text-2xl text-center font-black text-cyan-400 uppercase tracking-widest mb-6 compact:mb-2">Calibrating RHR</h2>
+          <p className="text-slate-300 text-lg compact:text-sm mb-8 compact:mb-2 px-4 text-center max-w-md">
             Please stand still and relax while we measure your baseline heart rate.
           </p>
 
-          <div className="flex items-center gap-4 text-rose-500 mt-4 text-6xl bg-rose-950/20 px-10 py-6 rounded-3xl border border-rose-900/50">
+          <div className="flex items-center gap-4 text-rose-500 mt-4 text-6xl compact:text-4xl bg-rose-950/20 px-10 py-6 compact:py-3 rounded-3xl border border-rose-900/50">
             <span className="animate-pulse">♥</span>
             <span className="font-mono font-black">{displayHR || "--"}</span>
           </div>
 
-          <div className="mt-8 flex gap-2">
+          <div className="mt-8 compact:mt-4 flex gap-2">
             {[0, 1, 2, 3, 4].map((i) => (
               <div
                 key={i}
@@ -487,56 +478,39 @@ export default function TrainingArena({ searchParams }: {
             </div>
           )}
 
-          <div className="absolute top-4 right-4 z-40 flex flex-col items-end gap-4 pointer-events-none">
+          {/* Phones: everything on one slim bar */}
+          <div data-hud="bar" className={`hidden compact:flex absolute top-2 inset-x-2 z-40 h-11 items-center justify-between gap-3 rounded-xl border bg-slate-900/90 px-3 backdrop-blur-md pointer-events-none whitespace-nowrap ${zone.border}`}>
+            <div className={`flex items-baseline gap-1.5 font-mono ${zone.color}`}>
+              <span>♥</span>
+              <span className="text-2xl font-black">{displayHR || "--"}</span>
+              <span className="text-xs text-slate-400">/ {Math.round(targetMin)}–{Math.round(targetMax)}</span>
+            </div>
+            <div className="text-xl font-mono font-black">{clock}</div>
+            <div className="text-right text-[11px] font-bold leading-tight">
+              <div className="text-cyan-400">{round}/{targetRounds}</div>
+              <div className="text-slate-300">{isChallenge(hrStore.intensityMultiplier) && "🔥"}{hrStore.intensityMultiplier.toFixed(2)}x</div>
+            </div>
+          </div>
+
+          <div className="absolute top-4 right-4 compact:top-(--hud-top) compact:right-2 z-40 flex flex-col items-end gap-4 pointer-events-none">
             {!isFullScreenCamera && (
-              <div className="relative w-64 aspect-video bg-slate-900 border-2 border-purple-500 rounded-2xl overflow-hidden shadow-[0_0_15px_rgba(139,92,246,0.6)]">
+              <div data-hud="camera" className="relative w-64 compact:w-28 aspect-video bg-slate-900 border-2 border-purple-500 rounded-2xl overflow-hidden shadow-[0_0_15px_rgba(139,92,246,0.6)]">
                 <video ref={bgVideoRef} className="absolute inset-0 w-full h-full object-cover scale-x-[-1]" autoPlay playsInline muted />
                 <canvas ref={poseCanvasRef} className="absolute inset-0 w-full h-full object-cover scale-x-[-1] z-10" />
               </div>
             )}
 
-            {/* <div className="bg-slate-900/90 border border-cyan-500/50 rounded-xl p-4 w-64 shadow-2xl backdrop-blur-md">
-              <div className="flex justify-between items-center mb-2">
-                <span className="text-xs text-slate-400 font-bold uppercase tracking-widest">Training</span>
-                <span className="text-cyan-400 font-bold">Round {round}/10</span>
-              </div>
-
-              <div className="text-4xl font-mono font-black text-white mb-4 text-right">00:{String(timeLeft).padStart(2, '0')}</div>
-
-              <div className="border-t border-slate-700 pt-3 flex justify-between items-end">
-                <div>
-                  <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Target</p>
-                  <p className="text-xs text-slate-300">{Math.round(targetMin)} - {Math.round(targetMax)}</p>
-                </div>
-                <div className="text-right">
-                  <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wider mb-1">Polar HR</p>
-                  <div className="flex items-center gap-2 text-rose-500">
-                    <span className="animate-pulse">♥</span>
-                    <span className="text-3xl font-black font-mono">{displayHR || "--"}</span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="mt-3 flex justify-between text-[10px] text-slate-500 border-t border-slate-800 pt-2">
-                <div>RHR: <span className="text-white">{rhr}</span></div>
-                <div>AI Mul: <span className="text-yellow-400">{hrStore.intensityMultiplier.toFixed(2)}x</span></div>
-              </div>
-            </div> */}
-
-            <div className="bg-slate-900/90 border border-cyan-500/50 rounded-xl p-4 w-64 shadow-2xl backdrop-blur-md">
+            <div data-hud="status" className="compact:hidden bg-slate-900/90 border border-cyan-500/50 rounded-xl p-4 w-64 shadow-2xl backdrop-blur-md">
               <div className="flex justify-between items-center mb-2">
                 <span className="text-xs text-slate-400 font-bold uppercase tracking-widest">Training</span>
                 <span className="text-cyan-400 font-bold">Round {round}/{targetRounds}</span>
               </div>
 
               <div className="text-4xl font-mono font-black text-white mb-4 text-right">
-                {String(Math.floor(timeLeft / 60)).padStart(2, '0')}:{String(timeLeft % 60).padStart(2, '0')}
+                {clock}
               </div>
 
               {/* HEART RATE - big, color-coded */}
-              {(() => {
-                const zone = getHRZoneStyle(displayHR, targetMin, targetMax);
-                return (
                   <div className={`border-2 ${zone.border} ${zone.bg} rounded-xl p-3 mb-3 transition-colors duration-500`}>
                     <div className="flex justify-between items-center mb-1">
                       <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Heart Rate</span>
@@ -548,8 +522,6 @@ export default function TrainingArena({ searchParams }: {
                       <span className="text-xs text-slate-400 font-bold mb-1">BPM</span>
                     </div>
                   </div>
-                );
-              })()}
 
               {/* TARGET ZONE */}
               <div className="border border-slate-700 bg-slate-800/50 rounded-lg p-2 mb-3 flex justify-between items-center">
@@ -571,7 +543,9 @@ export default function TrainingArena({ searchParams }: {
                     ? "border-amber-500 bg-amber-950/40"
                     : "border-cyan-500 bg-cyan-950/40"
                   }`}>
-                  <p className="text-[9px] text-slate-400 font-bold uppercase tracking-wider">AI Multiplier</p>
+                  <p className="text-[9px] text-slate-400 font-bold uppercase tracking-wider">
+                    {isChallenge(hrStore.intensityMultiplier) ? "🔥 Challenge" : "AI Multiplier"}
+                  </p>
                   <p className={`text-lg font-mono font-black ${hrStore.intensityMultiplier > 1.5
                     ? "text-red-400"
                     : hrStore.intensityMultiplier > 1.0
@@ -583,9 +557,10 @@ export default function TrainingArena({ searchParams }: {
                 </div>
               </div>
             </div>
+
+            {/* In this column on tablets, bottom-left on desktops, hidden on phones */}
+            <RealtimeHRGraph data={hrTimelineLive} targetMin={targetMin} targetMax={targetMax} />
           </div>
-
-
 
           {/* Render Memoized Engine Here */}
           {renderedEngine}
@@ -596,22 +571,17 @@ export default function TrainingArena({ searchParams }: {
             onGiveUp={handleGiveUp}
           />
 
-          {/* เรียกใช้งาน REALTIME DRAGGABLE HR GRAPH ตรงนี้ */}
-          <RealtimeHRGraph
-            data={hrTimelineLive}
-            targetMin={targetMin}
-            targetMax={targetMax}
-          />
+          <HeartRateWarning targetMax={targetMax} />
         </>
       )}
 
       {/* PHASE 3: REST PHASE OVERLAY */}
       {phase === "REST" && (
         <div className="absolute inset-0 flex flex-col items-center justify-center bg-slate-950 z-50">
-          <div className="text-6xl mb-4">😮‍💨</div>
-          <h2 className="text-4xl font-black text-cyan-400 uppercase tracking-widest mb-6">Recover</h2>
-          <div className="text-[150px] font-mono font-black text-white leading-none">{timeLeft}</div>
-          <div className="flex items-center gap-3 text-rose-500 mt-8 text-2xl border border-rose-900 bg-rose-950/30 px-6 py-3 rounded-full">
+          <div className="text-6xl compact:text-4xl mb-4 compact:mb-1">😮‍💨</div>
+          <h2 className="text-4xl compact:text-2xl font-black text-cyan-400 uppercase tracking-widest mb-6 compact:mb-2">Recover</h2>
+          <div className="text-[150px] compact:text-[100px] font-mono font-black text-white leading-none">{timeLeft}</div>
+          <div className="flex items-center gap-3 text-rose-500 mt-8 compact:mt-3 text-2xl compact:text-lg border border-rose-900 bg-rose-950/30 px-6 py-3 rounded-full">
             <span className="animate-pulse">♥</span>
             <span className="font-mono font-bold">HR: {displayHR} BPM</span>
           </div>
@@ -621,15 +591,15 @@ export default function TrainingArena({ searchParams }: {
       {/* PHASE 4: RESULTS PHASE */}
       {phase === "RESULTS" && (
         <div className="absolute inset-0 flex flex-col items-center justify-center bg-slate-950 z-0 text-white">
-          <h2 className="text-5xl font-black text-emerald-400 uppercase mb-4">Training Complete</h2>
-          <p className="text-slate-400 mb-8">{targetRounds} Rounds Completed Successfully</p>
+          <h2 className="text-5xl compact:text-3xl text-center font-black text-emerald-400 uppercase mb-4">Training Complete</h2>
+          <p className="text-slate-400 mb-8 compact:mb-4">{targetRounds} Rounds Completed Successfully</p>
 
           <DwellButton
             onClick={() => {
               hrStore.disconnect(); // 👈 สั่งตัดการเชื่อมต่อและเคลียร์ Event Listener ตรงนี้ค่ะ
               router.push("/");
             }}
-            className="w-80 h-24 bg-slate-800 border-2 border-emerald-500 text-2xl font-bold tracking-widest text-white hover:border-emerald-400"
+            className="w-80 h-24 compact:w-64 compact:h-16 bg-slate-800 border-2 border-emerald-500 text-2xl compact:text-lg font-bold tracking-widest text-white hover:border-emerald-400"
             activeColor="bg-emerald-500"
           >
             RETURN TO MENU

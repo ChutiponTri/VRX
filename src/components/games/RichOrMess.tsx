@@ -3,6 +3,7 @@
 import React, { useEffect, useRef } from "react";
 import { useSearchParams } from "next/navigation";
 import { poseState } from "@/components/poseStore";
+import { scoreStore } from "@/components/scoreStore";
 
 interface GameProps {
   onGameOver: (score: number) => void;
@@ -254,11 +255,13 @@ export default function RichOrMess({ onGameOver, initialScore = 0 }: GameProps) 
             sounds.fail();
             const penalty = 20;
             state.score = Math.max(0, state.score - penalty);
+            scoreStore.current = state.score;
             if (scoreRef.current) scoreRef.current.innerText = `฿${state.score.toLocaleString()}`;
             
             state.floatingTexts.push({ x: itemScreenX, y: basketY, text: `-฿${penalty}`, color: '#ef4444', life: 1.0 });
           } else {
             state.score += item.value;
+            scoreStore.current = state.score;
             if (scoreRef.current) scoreRef.current.innerText = `฿${state.score.toLocaleString()}`;
             
             if (item.type === 'gold') {
@@ -309,18 +312,18 @@ export default function RichOrMess({ onGameOver, initialScore = 0 }: GameProps) 
       <canvas ref={canvasRef} className="absolute inset-0 z-20 pointer-events-none" />
 
       {/* Rich or Mess HUD */}
-      <div className="absolute top-4 left-4 z-30 flex flex-col gap-4 pointer-events-none">
+      <div data-hud="game" className="absolute top-4 left-4 compact:top-(--hud-top) compact:left-2 z-30 flex flex-col compact:flex-row gap-4 compact:gap-2 pointer-events-none">
         
         {/* กล่องแสดงเวลา (Timer) */}
-        <div className="bg-slate-900/80 border border-blue-500/50 rounded-xl p-4 min-w-37.5 shadow-lg backdrop-blur-md">
-          <div className="text-xs text-blue-400 font-bold tracking-widest uppercase mb-1">เวลาที่เหลือ</div>
-          <div ref={timerRef} className="text-4xl font-black text-white">60s</div>
+        <div className="bg-slate-900/80 border border-blue-500/50 rounded-xl p-4 min-w-37.5 compact:min-w-0 compact:px-3 compact:py-1.5 shadow-lg backdrop-blur-md">
+          <div className="text-xs compact:text-[9px] text-blue-400 font-bold tracking-widest compact:tracking-normal uppercase mb-1 compact:mb-0">เวลาที่เหลือ</div>
+          <div ref={timerRef} className="text-4xl compact:text-2xl font-black text-white">60s</div>
         </div>
 
         {/* กล่องแสดงคะแนน (Score) */}
-        <div className="bg-slate-900/80 border border-yellow-500/50 rounded-xl p-6 min-w-62.5 shadow-lg backdrop-blur-md">
-          <div className="text-xs text-yellow-400 font-bold tracking-widest uppercase mb-1">ยอดเงินสะสม</div>
-          <div ref={scoreRef} className="text-5xl font-black text-white">฿{initialScore.toLocaleString()}</div>
+        <div className="bg-slate-900/80 border border-yellow-500/50 rounded-xl p-6 min-w-62.5 compact:min-w-0 compact:px-3 compact:py-1.5 shadow-lg backdrop-blur-md">
+          <div className="text-xs compact:text-[9px] text-yellow-400 font-bold tracking-widest compact:tracking-normal uppercase mb-1 compact:mb-0">ยอดเงินสะสม</div>
+          <div ref={scoreRef} className="text-5xl compact:text-2xl font-black text-white">฿{initialScore.toLocaleString()}</div>
         </div>
         
       </div>
